@@ -1,0 +1,104 @@
+# LIFELOG
+
+**Your life, not their feed.**
+
+LIFELOG is a personal-first data API and reflection app built for **AWS Winter Hacks 2026**. It gathers activity from the services you use and presents two deliberately finite views: **what you did yesterday** and **how your current week is going**.
+
+Instead of passively scrolling through strangers' updates on winter evenings, revisit your own progress. This is the product's motivation, not a claim of clinically proven behavior change.
+
+> **Status:** Phase 1 implementation in progress. Local backend tests pass; AWS deployment and the live end-to-end gate are not yet verified. Features described below remain planned unless explicitly marked implemented.
+
+## Planned MVP
+
+- **Yesterday feed:** chronological activities from enabled sources.
+- **This week:** source-specific totals and daily activity, with clear metric definitions.
+- **Personal API:** authenticated, versioned endpoints returning normalized events and stats.
+- **Modular integrations:** GitHub first, LeetCode second, Strava if feasible, and manual entries for reading, movies, and other activities.
+- **User control:** enable/disable sources and hide/show their activities.
+
+Later possibilities include Codeforces, additional fitness platforms, book/movie services, richer analytics, and multi-user accounts. These are **not** part of the initial build.
+
+## Proposed stack
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | React, Vite, TypeScript, Tailwind CSS |
+| Motion | GSAP; optional Three.js / React Three Fiber |
+| Backend | Python on AWS Lambda |
+| API | Amazon API Gateway |
+| Storage | Amazon DynamoDB |
+| Hosting | AWS Amplify Hosting |
+| Operations | Amazon CloudWatch; EventBridge later |
+
+## Planned API
+
+```http
+GET  /api/v1/feed/yesterday
+GET  /api/v1/stats/week
+GET  /api/v1/integrations
+POST /api/v1/integrations/{source}/sync
+PATCH /api/v1/integrations/{source}
+POST /api/v1/events
+```
+
+These endpoints are **proposed**, not yet guaranteed live. Personal data endpoints must be authenticated.
+
+## Development approach
+
+1. **Phase 1:** repo skeleton, event schema, GitHub adapter, AWS Lambda/API Gateway/DynamoDB, basic live feed.
+2. **Phase 2:** LeetCode, conditional Strava, manual activities, integration settings.
+3. **Phase 3:** correct yesterday and weekly aggregation, API explorer, edge-case tests.
+4. **Phase 4:** accessible UI polish, restrained GSAP/3D effects, deployment verification, documentation, demo and submission.
+
+Deploy a working vertical slice in Phase 1; do **not** wait until Phase 4 to test AWS.
+
+## Architecture (planned)
+
+```text
+GitHub / LeetCode / Strava / Manual entries
+                   |
+           Source adapters
+                   |
+         Canonical LifeEvents
+                   |
+              DynamoDB
+                   |
+      AWS Lambda + API Gateway
+                   |
+         React application
+        (Amplify Hosting)
+```
+
+## Repository structure (target)
+
+```text
+frontend/         React app
+backend/          Python handlers, adapters, tests
+infrastructure/   Reproducible AWS deployment definitions
+docs/             Architecture, AI usage, screenshots
+AGENT_CONTEXT.md  Full product brief and coding-agent rules
+README.md         Project overview
+.env.example      Placeholder configuration only
+```
+
+## Getting started
+
+Phase 1 local tests: `python -m pytest backend/tests -c backend/pytest.ini`.
+
+Frontend setup: copy `.env.example` to `frontend/.env.local`, fill in the deployed API and Cognito values, then run `npm install` and `npm run dev` from `frontend/`.
+
+See [Phase 1 architecture and deployment](docs/ARCHITECTURE.md) for the AWS sequence. No AWS deployment is verified yet.
+
+Before cloud deployment, configure AWS billing alerts, least-privilege permissions, secure authentication, and server-side token storage. Never commit `.env`, API keys, OAuth tokens, or personal health data.
+
+## Demo and submission
+
+The final demo should show real connected data in Yesterday, accurate weekly totals, a working authenticated API call, and the AWS architecture. Any mock data must be labeled. Include known limitations and disclose AI tools used in development.
+
+## AI-assisted development
+
+Coding agents should read **[AGENT_CONTEXT.md](AGENT_CONTEXT.md)** before modifying the project. Record AI tools and their uses in `docs/AI_USAGE.md` during development.
+
+## License
+
+To be decided by the repository owner.

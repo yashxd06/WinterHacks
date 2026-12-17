@@ -1,0 +1,4 @@
+@import 'tailwindcss';
+body { background: #08111f; color: #f8fafc; font-family: Inter, ui-sans-serif, system-ui, sans-serif; min-height: 100vh; }
+.button { background: #7dd3fc; color: #082f49; border-radius: 0.5rem; padding: 0.6rem 1rem; font-weight: 600; cursor: pointer; }
+.button:disabled { opacity: 0.5; cursor: wait; }

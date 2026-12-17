@@ -1,0 +1,35 @@
+import json
+import os
+from datetime import datetime, timezone
+
+import boto3
+
+from .dates import yesterday_window
+from .github import GitHubError
+from .store import EventStore
+from .sync import sync_github
+
+
+def reply(status: int, body: dict) -> dict:
+    return {"statusCode": status, "headers": {"Content-Type": "application/json"}, "body": json.dumps(body)}
+
+
+def handler(event, context):
+    route = event.get("routeKey", "")
+    if route == "GET /api/v1/health":
+        return reply(200, {"status": "ok"})
+    claims = event.get("requestContext", {}).get("authorizer", {}).get("jwt", {}).get("claims", {})
+    if claims.get("sub") != os.environ["OWNER_SUB"]:
+        return reply(403, {"error": "forbidden"})
+    store = EventStore(boto3.resource("dynamodb").Table(os.environ["EVENTS_TABLE"]))
+    if route == "GET /api/v1/feed/yesterday":
+        day, start, end = yesterday_window(datetime.now(timezone.utc), os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata"))
+        events = store.list_between(claims["sub"], start, end)
+        return reply(200, {"date": day, "timezone": os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata"), "events": events, "limit": 100})
+    if route == "POST /api/v1/integrations/github/sync":
+        try:
+            result = sync_github(store, claims["sub"], os.environ["GITHUB_USERNAME"])
+        except GitHubError:
+            return reply(502, {"error": "github_unavailable"})
+        return reply(200, result)
+    return reply(404, {"error": "not_found"})
