@@ -4,6 +4,7 @@ import pytest
 
 from lifelog.dates import week_window, yesterday_window
 from lifelog.github import normalize
+from lifelog.manual import create_manual_event
 from lifelog.stats import week_stats
 from lifelog.sync import sync_github
 
@@ -79,3 +80,53 @@ def test_week_counts_events_by_local_day_and_source():
     assert result["eventCount"] == 2
     assert result["eventsBySource"] == {"github": 2}
     assert result["eventsByDay"] == {"2026-12-16": 1, "2026-12-17": 1}
+
+
+def test_manual_event_is_utc_and_owner_scoped():
+    event = create_manual_event({"category": "reading", "title": "  Finished a chapter  ", "timestamp": "2020-01-01T12:00:00Z"}, "owner")
+    assert event.id.startswith("manual:owner:")
+    assert event.ownerId == "owner"
+    assert event.title == "Finished a chapter"
+    assert event.timestamp == "2020-01-01T12:00:00Z"
+
+
+@pytest.mark.parametrize("payload", [
+    {"category": "fitness", "title": "Run", "timestamp": "2020-01-01T12:00:00Z"},
+    {"category": "reading", "title": "", "timestamp": "2020-01-01T12:00:00Z"},
+    {"category": "reading", "title": "Book", "timestamp": "2020-01-01T12:00:00"},
+    {"category": "reading", "title": "Book", "timestamp": "2099-01-01T12:00:00Z"},
+])
+def test_manual_event_rejects_invalid_input(payload):
+    with pytest.raises(ValueError):
+        create_manual_event(payload, "owner")
+
+
+def test_manual_api_creates_owner_event(monkeypatch):
+    import importlib
+    import json
+
+    api = importlib.import_module("lifelog.handler")
+    written = []
+
+    class Store:
+        def put_if_new(self, event):
+            written.append(event)
+            return True
+
+    class Resource:
+        def Table(self, name):
+            return object()
+
+    monkeypatch.setenv("OWNER_SUB", "owner")
+    monkeypatch.setenv("EVENTS_TABLE", "test-table")
+    monkeypatch.setattr(api.boto3, "resource", lambda service: Resource())
+    monkeypatch.setattr(api, "EventStore", lambda table: Store())
+    request = {
+        "routeKey": "POST /api/v1/events",
+        "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "owner"}}}},
+        "body": json.dumps({"category": "reading", "title": "A book", "timestamp": "2020-01-01T12:00:00Z"}),
+    }
+    result = api.handler(request, None)
+    assert result["statusCode"] == 201
+    assert written[0].ownerId == "owner"
+    assert json.loads(result["body"])["event"]["source"] == "manual"

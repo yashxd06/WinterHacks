@@ -6,7 +6,7 @@ LIFELOG is a personal-first data API and reflection app built for **AWS Winter H
 
 Instead of passively scrolling through strangers' updates on winter evenings, revisit your own progress. This is the product's motivation, not a claim of clinically proven behavior change.
 
-> **Status:** Local GitHub and week-view work is in progress. AWS deployment and the real end-to-end gate are pending while non-root AWS access is configured. See [progress](docs/PROGRESS.md) for verified status.
+> **Status:** GitHub, week view, and manual-entry code is locally tested. AWS identity is verified, but an organization policy currently blocks CloudFormation deployment. The real end-to-end gate remains open. See [progress](docs/PROGRESS.md) for verified status.
 
 ## Planned MVP
 
@@ -38,7 +38,7 @@ GET  /api/v1/stats/week                 # implemented locally; not deployed
 GET  /api/v1/integrations
 POST /api/v1/integrations/github/sync  # implemented locally; not deployed
 PATCH /api/v1/integrations/{source}
-POST /api/v1/events
+POST /api/v1/events                    # manual creation implemented locally; not deployed
 ```
 
 The other endpoints are proposed. No endpoint is verified live. Personal data routes in the SAM template require Cognito JWT authentication and an owner ID check in Lambda.
@@ -50,7 +50,7 @@ The other endpoints are proposed. No endpoint is verified live. Personal data ro
 3. **Phase 3:** correct yesterday and weekly aggregation, API explorer, edge-case tests.
 4. **Phase 4:** accessible UI polish, restrained GSAP/3D effects, deployment verification, documentation, demo and submission.
 
-The owner approved a temporary sequence change while AWS SSO access is unavailable: continue locally tested work, keep the Phase 1 cloud gate open, then deploy and verify as soon as access is ready. Do not describe locally implemented routes as deployed.
+The owner approved a temporary sequence change: continue locally tested work while AWS deployment is blocked, keep the Phase 1 cloud gate open, then deploy and verify through an approved path. Do not describe locally implemented routes as deployed.
 
 ## Architecture (target)
 

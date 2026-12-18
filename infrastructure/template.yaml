@@ -127,6 +127,12 @@ Resources:
             ApiId: !Ref Api
             Path: /api/v1/integrations/github/sync
             Method: POST
+        CreateEvent:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /api/v1/events
+            Method: POST
         Health:
           Type: HttpApi
           Properties:

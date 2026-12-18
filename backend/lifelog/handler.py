@@ -6,6 +6,7 @@ import boto3
 
 from .dates import week_window, yesterday_window
 from .github import GitHubError
+from .manual import create_manual_event
 from .store import EventStore
 from .sync import sync_github
 from .stats import week_stats
@@ -38,4 +39,12 @@ def handler(event, context):
         except GitHubError:
             return reply(502, {"error": "github_unavailable"})
         return reply(200, result)
+    if route == "POST /api/v1/events":
+        try:
+            payload = json.loads(event.get("body") or "")
+            manual_event = create_manual_event(payload, claims["sub"])
+        except (json.JSONDecodeError, ValueError) as exc:
+            return reply(400, {"error": str(exc)})
+        store.put_if_new(manual_event)
+        return reply(201, {"event": manual_event.to_dict()})
     return reply(404, {"error": "not_found"})

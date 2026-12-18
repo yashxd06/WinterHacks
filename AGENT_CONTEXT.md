@@ -152,6 +152,10 @@ Keep endpoints and response schemas versioned, documented, and tested. Add a rea
 
 The owner approved continuing local development while non-root AWS SSO access is being configured. The Phase 1 AWS gate remains open: no deployment or end-to-end claim is valid until a real GitHub event is verified through DynamoDB, the authenticated API, and the hosted frontend. In the meantime, work may proceed in small, locally tested increments on the week view, API correctness, and other source adapters. Do not treat local completion as cloud completion. Resume the Phase 1 deployment gate as soon as the AWS profile is available, before submission or claims that the MVP is live. Track exact status in `docs/PROGRESS.md`.
 
+### AWS access update (2026-12-18)
+
+The owner's approved profile is `hackathon-project` in `us-east-1`. STS identity was verified. An organization service control policy explicitly denies `cloudformation:DescribeStacks` in this account, so SAM deployment is blocked until the administrator changes the policy or supplies an approved path. Do not work around the organization policy. No LIFELOG AWS resources have been created or verified. Keep local development separate from deployment claims.
+
 ## 9. Instructions to coding agents
 
 1. Read this document and inspect repository state before proposing changes.
