@@ -156,6 +156,10 @@ The owner approved continuing local development while non-root AWS SSO access is
 
 The owner's approved profile is `hackathon-project` in `us-east-1`. STS identity was verified. An organization service control policy explicitly denies `cloudformation:DescribeStacks` in this account, so SAM deployment is blocked until the administrator changes the policy or supplies an approved path. Do not work around the organization policy. No LIFELOG AWS resources have been created or verified. Keep local development separate from deployment claims.
 
+### Approved regional path (2026-12-18)
+
+The owner selected `ap-southeast-2` as the deployment region after verifying CloudFormation access there. Read-only checks confirmed that CloudFormation accepts the current template, that the `lifelog-phase1` stack does not exist, and that list operations for the planned services succeed. IAM simulation reports the planned create actions as allowed, but it does not prove a live deployment will succeed. **Ask the owner for approval before creating any AWS resource.** Do not modify organization service control policies. The `us-east-1` note above records the earlier blocked attempt and is not the active deployment region.
+
 ## 9. Instructions to coding agents
 
 1. Read this document and inspect repository state before proposing changes.

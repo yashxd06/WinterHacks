@@ -19,6 +19,22 @@ class EventStore:
                 return False
             raise
 
+    def try_start_sync(self, owner_id: str, source: str, now_epoch: int, cooldown_seconds: int = 60) -> bool:
+        from botocore.exceptions import ClientError
+
+        try:
+            self.table.update_item(
+                Key={"PK": f"OWNER#{owner_id}", "SK": f"INTEGRATION#{source}"},
+                UpdateExpression="SET nextAllowed = :next",
+                ConditionExpression="attribute_not_exists(nextAllowed) OR nextAllowed <= :now",
+                ExpressionAttributeValues={":now": now_epoch, ":next": now_epoch + cooldown_seconds},
+            )
+            return True
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+                return False
+            raise
+
     def list_between(self, owner_id: str, start: datetime, end: datetime, limit: int = 100) -> list[dict]:
         from boto3.dynamodb.conditions import Key
 

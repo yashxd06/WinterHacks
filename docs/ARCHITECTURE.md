@@ -16,11 +16,15 @@ The DynamoDB partition is `OWNER#<sub>`. Event sort keys are `EVENT#<UTC timesta
 
 ## Deployment sequence
 
-1. Use the verified non-root AWS profile `hackathon-project` in `us-east-1`. Confirm a billing alert and install SAM CLI. CloudFormation is currently denied by an organization service control policy; deployment must wait for an administrator-approved path.
-2. Once permitted, deploy `infrastructure/template.yaml` with `sam build --template-file infrastructure/template.yaml`, then `sam deploy --guided --profile hackathon-project --region us-east-1`. For the initial stack, use a placeholder UUID for `OwnerSub`, the exact localhost origin and callback URL, and a unique Cognito domain prefix.
+1. Use the verified non-root AWS profile `hackathon-project` in `ap-southeast-2`. Confirm a billing alert. Obtain the owner's approval before creating resources. Do not modify SCPs.
+2. Copy `infrastructure/samconfig.example.toml` to ignored root `samconfig.toml` and review the exact parameters. Build with `sam build --template-file infrastructure/template.yaml`, then deploy with `sam deploy --config-file samconfig.toml`. For the initial stack, the example uses a placeholder UUID for `OwnerSub`, localhost CORS/callback, and a proposed Cognito domain prefix. The proposed domain was unassigned at the last read-only check.
 3. Create the owner user through Cognito administration and obtain their `sub`. Update the stack's `OwnerSub` parameter to that exact value. Do not put a password in shell history or source files.
 4. Set the five `VITE_*` values in `frontend/.env.local` from stack outputs and the Cognito issuer URL. The environment file is ignored by Git.
 5. Install frontend packages, run `npm run build`, and test the authenticated sync and feed routes.
-6. Connect Amplify Hosting to the repository with `frontend` as its app root. Set the build environment variables in Amplify, deploy the app, then update the SAM `FrontendOrigin` and `CallbackUrl` parameters to the exact Amplify URL. Redeploy and verify sign-in, sync, feed, and unauthenticated rejection.
+6. Create a manual-deploy Amplify Hosting app, take its actual URL from AWS output, then update the SAM `FrontendOrigin` and `CallbackUrl` parameters. Build with the public `VITE_*` values and deploy the static `dist` files. Verify sign-in, sync, feed, and unauthenticated rejection.
 
 The first stack deployment is intentionally not usable for personal data until the owner `sub` is set. The stack update is part of the required setup, not an optional hardening step.
+
+Read-only preflight on 2026-12-18: CloudFormation template validation passed in `ap-southeast-2`; the `lifelog-phase1` stack was absent; service list calls succeeded; and IAM simulation reported the planned create actions as allowed. These results do not substitute for a deployment test.
+
+The exact resource inventory, parameters, sequence, and cost categories are in [DEPLOYMENT_PLAN.md](DEPLOYMENT_PLAN.md).

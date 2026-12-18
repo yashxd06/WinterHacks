@@ -9,14 +9,15 @@ Updated: 2026-12-18
 - Canonical event normalization, UTC timestamps, timezone-aware Yesterday and Monday-to-current-time windows, and idempotent write logic are implemented.
 - Yesterday and current-week API routes, SAM template, and basic React views are implemented locally.
 - Manual activity creation is implemented locally in the API and React form. Update and delete are pending.
-- Latest local verification: 14 backend tests passed and `npm run build` passed on 2026-12-18. These routes have not been tested against a deployed API.
+- Latest local verification: 16 backend tests, frontend production build, SAM lint, and SAM build passed on 2026-12-18. These routes have not been tested against a deployed API.
 
 ## Pending verification
 
-- AWS profile `hackathon-project` authenticated through STS in the owner's account; AWS CLI is installed outside PATH. SAM CLI is not installed.
-- Organization service control policy explicitly denies `cloudformation:DescribeStacks` in `us-east-1`. Administrator approval or an approved deployment path is needed before SAM deployment.
-- AWS billing alert and least-privilege deployment identity.
-- Deploy Cognito, API Gateway, Lambda, DynamoDB, and Amplify in `us-east-1` after the policy block is resolved.
+- AWS profile `hackathon-project` authenticated through STS in the owner's account; AWS CLI and SAM CLI are installed outside this PowerShell session's PATH.
+- `us-east-1` was blocked by an organization SCP. The owner selected `ap-southeast-2`; read-only CloudFormation validation and service checks passed there. IAM simulation reports planned create actions as allowed. No resource creation has been attempted. See [deployment plan](DEPLOYMENT_PLAN.md).
+- AWS billing alert: no Budget existed at the last read-only check; owner said they will configure one in the console. Least-privilege Lambda role is defined in the template; deployment uses the owner's approved SSO profile.
+- The SSO token expired during an additional permission simulation. Refresh `hackathon-project` before any further AWS check or deployment.
+- Obtain explicit owner approval, then deploy Cognito, API Gateway, Lambda, DynamoDB, and Amplify in `ap-southeast-2`.
 - Verify sign-in, unauthorized rejection, real GitHub sync, DynamoDB persistence, authenticated Yesterday and week API responses, and the hosted frontend.
 - Only then close the Phase 1 gate and describe the application as live.
 
@@ -24,7 +25,7 @@ Updated: 2026-12-18
 
 1. Finish and test local week view and API correctness.
 2. Continue small local source milestones. Manual creation is implemented; update/delete and LeetCode remain pending.
-3. When an administrator-approved AWS deployment path is available, complete the open Phase 1 deployment gate and record evidence.
+3. After owner approval for resource creation, complete the open Phase 1 deployment gate in `ap-southeast-2` and record evidence.
 4. Continue remaining source, product, and submission work in the four-phase plan.
 
 No AWS deployment or hosted frontend has been verified.

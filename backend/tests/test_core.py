@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import pytest
 
 from lifelog.dates import week_window, yesterday_window
-from lifelog.github import normalize
+from lifelog.github import GitHubError, fetch_public_events, normalize
 from lifelog.manual import create_manual_event
 from lifelog.stats import week_stats
 from lifelog.sync import sync_github
@@ -130,3 +130,50 @@ def test_manual_api_creates_owner_event(monkeypatch):
     assert result["statusCode"] == 201
     assert written[0].ownerId == "owner"
     assert json.loads(result["body"])["event"]["source"] == "manual"
+
+
+def test_github_retries_transient_failure_only():
+    import io
+    from urllib.error import HTTPError
+
+    attempts = []
+    waits = []
+
+    def opener(request, timeout):
+        attempts.append(timeout)
+        if len(attempts) == 1:
+            raise HTTPError(request.full_url, 503, "unavailable", {}, None)
+        return io.BytesIO(b"[]")
+
+    assert fetch_public_events("yashxd06", opener=opener, sleeper=waits.append) == []
+    assert len(attempts) == 2
+    assert waits == [1]
+
+    def rate_limited(request, timeout):
+        raise HTTPError(request.full_url, 403, "rate limit", {}, None)
+
+    with pytest.raises(GitHubError):
+        fetch_public_events("yashxd06", opener=rate_limited, sleeper=waits.append)
+    assert waits == [1]
+
+
+def test_sync_route_enforces_cooldown(monkeypatch):
+    import importlib
+
+    api = importlib.import_module("lifelog.handler")
+
+    class Resource:
+        def Table(self, name):
+            return object()
+
+    class Store:
+        def try_start_sync(self, owner_id, source, now_epoch):
+            return False
+
+    monkeypatch.setenv("OWNER_SUB", "owner")
+    monkeypatch.setenv("EVENTS_TABLE", "test-table")
+    monkeypatch.setattr(api.boto3, "resource", lambda service: Resource())
+    monkeypatch.setattr(api, "EventStore", lambda table: Store())
+    monkeypatch.setattr(api, "sync_github", lambda *args: pytest.fail("GitHub should not be called during cooldown"))
+    request = {"routeKey": "POST /api/v1/integrations/github/sync", "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "owner"}}}}}
+    assert api.handler(request, None)["statusCode"] == 429

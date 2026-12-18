@@ -1,5 +1,6 @@
 import json
 import os
+import time
 from datetime import datetime, timezone
 
 import boto3
@@ -34,6 +35,8 @@ def handler(event, context):
         events = store.list_between(claims["sub"], start, end, limit=1001)
         return reply(200, {"weekStart": week_start, "timezone": zone, "through": end.isoformat().replace("+00:00", "Z"), **week_stats(events[:1000], zone), "limit": 1000, "partial": len(events) > 1000})
     if route == "POST /api/v1/integrations/github/sync":
+        if not store.try_start_sync(claims["sub"], "github", int(time.time())):
+            return reply(429, {"error": "sync_cooldown", "retryAfterSeconds": 60})
         try:
             result = sync_github(store, claims["sub"], os.environ["GITHUB_USERNAME"])
         except GitHubError:

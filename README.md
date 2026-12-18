@@ -6,7 +6,7 @@ LIFELOG is a personal-first data API and reflection app built for **AWS Winter H
 
 Instead of passively scrolling through strangers' updates on winter evenings, revisit your own progress. This is the product's motivation, not a claim of clinically proven behavior change.
 
-> **Status:** GitHub, week view, and manual-entry code is locally tested. AWS identity is verified, but an organization policy currently blocks CloudFormation deployment. The real end-to-end gate remains open. See [progress](docs/PROGRESS.md) for verified status.
+> **Status:** GitHub, week view, and manual-entry code is locally tested. AWS deployment is prepared for `ap-southeast-2` and awaits resource-creation approval and a billing alert. The real end-to-end gate remains open. See [progress](docs/PROGRESS.md) for verified status.
 
 ## Planned MVP
 
@@ -87,7 +87,7 @@ Phase 1 local tests: `python -m pytest backend/tests -c backend/pytest.ini`.
 
 Frontend setup: copy `.env.example` to `frontend/.env.local`, fill in the deployed API and Cognito values, then run `npm install` and `npm run dev` from `frontend/`.
 
-See [Phase 1 architecture and deployment](docs/ARCHITECTURE.md) and [progress](docs/PROGRESS.md). No AWS deployment is verified yet.
+See [deployment plan](docs/DEPLOYMENT_PLAN.md), [architecture](docs/ARCHITECTURE.md), and [progress](docs/PROGRESS.md). No AWS deployment is verified yet.
 
 Before cloud deployment, configure AWS billing alerts, least-privilege permissions, secure authentication, and server-side token storage. Never commit `.env`, API keys, OAuth tokens, or personal health data.
 

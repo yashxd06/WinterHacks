@@ -1,4 +1,5 @@
 import json
+import time
 from datetime import datetime
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -11,19 +12,28 @@ class GitHubError(Exception):
     pass
 
 
-def fetch_public_events(username: str, opener=urlopen) -> list[dict]:
+def fetch_public_events(username: str, opener=urlopen, sleeper=time.sleep) -> list[dict]:
     request = Request(
         f"https://api.github.com/users/{username}/events/public?per_page=100",
         headers={"Accept": "application/vnd.github+json", "User-Agent": "lifelog-winterhacks"},
     )
-    try:
-        with opener(request, timeout=10) as response:
-            payload = json.load(response)
-            if not isinstance(payload, list):
-                raise ValueError("Unexpected GitHub response")
-            return payload
-    except (HTTPError, URLError, TimeoutError, ValueError) as exc:
-        raise GitHubError("GitHub public events could not be loaded") from exc
+    for attempt in range(3):
+        try:
+            with opener(request, timeout=10) as response:
+                payload = json.load(response)
+                if not isinstance(payload, list):
+                    raise ValueError("Unexpected GitHub response")
+                return payload
+        except HTTPError as exc:
+            if exc.code not in {500, 502, 503, 504} or attempt == 2:
+                raise GitHubError("GitHub public events could not be loaded") from exc
+        except (URLError, TimeoutError) as exc:
+            if attempt == 2:
+                raise GitHubError("GitHub public events could not be loaded") from exc
+        except ValueError as exc:
+            raise GitHubError("GitHub public events could not be loaded") from exc
+        sleeper(2 ** attempt)
+    raise GitHubError("GitHub public events could not be loaded")
 
 
 def normalize(raw: dict, owner_id: str, username: str) -> LifeEvent:

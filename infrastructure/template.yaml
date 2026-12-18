@@ -23,6 +23,8 @@ Parameters:
 Resources:
   EventsTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
@@ -40,6 +42,7 @@ Resources:
   UserPool:
     Type: AWS::Cognito::UserPool
     Properties:
+      UserPoolTier: LITE
       AdminCreateUserConfig:
         AllowAdminCreateUserOnly: true
       AutoVerifiedAttributes:
@@ -50,6 +53,7 @@ Resources:
     Type: AWS::Cognito::UserPoolDomain
     Properties:
       Domain: !Ref CognitoDomainPrefix
+      ManagedLoginVersion: 1
       UserPoolId: !Ref UserPool
   UserPoolClient:
     Type: AWS::Cognito::UserPoolClient
@@ -99,6 +103,7 @@ Resources:
       Runtime: python3.12
       Timeout: 20
       MemorySize: 128
+      ReservedConcurrentExecutions: 2
       Environment:
         Variables:
           EVENTS_TABLE: !Ref EventsTable
@@ -106,8 +111,14 @@ Resources:
           OWNER_TIMEZONE: !Ref OwnerTimezone
           GITHUB_USERNAME: !Ref GitHubUsername
       Policies:
-        - DynamoDBCrudPolicy:
-            TableName: !Ref EventsTable
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:PutItem
+                - dynamodb:Query
+                - dynamodb:UpdateItem
+              Resource: !GetAtt EventsTable.Arn
       Events:
         Yesterday:
           Type: HttpApi
@@ -141,6 +152,11 @@ Resources:
             Method: GET
             Auth:
               Authorizer: NONE
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${ApiFunction}
+      RetentionInDays: 7
 Outputs:
   ApiUrl:
     Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com
