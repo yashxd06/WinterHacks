@@ -10,6 +10,7 @@ resolve_s3 = true
 parameter_overrides = [
   "OwnerSub=00000000-0000-0000-0000-000000000000",
   "GitHubUsername=yashxd06",
+  "LeetCodeUsername=RitvikBinary",
   "OwnerTimezone=Asia/Kolkata",
   "FrontendOrigin=http://localhost:5173",
   "CallbackUrl=http://localhost:5173/",

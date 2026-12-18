@@ -9,7 +9,9 @@ Updated: 2026-12-18
 - Canonical event normalization, UTC timestamps, timezone-aware Yesterday and Monday-to-current-time windows, and idempotent write logic are implemented.
 - Yesterday and current-week API routes, SAM template, and basic React views are implemented locally.
 - Manual activity creation is implemented locally in the API and React form. Update and delete are pending.
-- Latest local verification: 17 backend tests, frontend production build, SAM lint, and SAM build passed on 2026-12-18.
+- Phase 2 LeetCode adapter, authenticated sync route, and separate frontend control are implemented locally. A real public request confirmed `RitvikBinary` exists and currently returns zero recent accepted submissions without API errors. The adapter does not infer full history or streaks.
+- Phase 1 local verification: 17 backend tests, frontend production build, SAM lint, and SAM build passed on 2026-12-18. Phase 2 verification is recorded below.
+- Phase 2 local verification: 21 backend tests, frontend production build, and SAM lint passed on 2026-12-18. AWS deployment is pending a refreshed `aws login` session.
 
 ## Verified on AWS
 
@@ -19,10 +21,11 @@ Updated: 2026-12-18
 - `GET /api/v1/health` returned `200`; unauthenticated Yesterday and week requests returned `401`.
 - An internal Lambda sync fetched and stored one real public GitHub event. After the cooldown, a repeat sync inserted zero duplicates. The event is dated 2026-08-07, so the current Yesterday and week handlers accurately return zero events.
 - The owner reached the signed-in app and reported Yesterday and This week looked fine, but Sync GitHub showed a generic `429`. The deployed backend now returns the remaining cooldown seconds (54 seconds observed on an immediate retry), and the hosted frontend now serves a countdown message. Owner retest of that UI is pending.
+- The owner subsequently confirmed GitHub sync works in the hosted app.
 
 ## Pending verification
 
-- Confirm the owner's sync cooldown retest and verify a successful authenticated sync after the countdown. Manual activity creation through the hosted frontend remains unverified. Browser automation was unavailable on this Windows session.
+- Verify the LeetCode sync route and frontend after deployment. Manual activity creation through the hosted frontend remains unverified. Browser automation was unavailable on this Windows session.
 - No current GitHub event exists for yesterday or this week. Do not fabricate one to satisfy the demo; use a real later event or clearly labeled manual activity to demonstrate the views.
 - Only then close the Phase 1 gate and describe the application as live.
 

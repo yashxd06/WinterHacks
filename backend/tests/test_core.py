@@ -4,9 +4,10 @@ import pytest
 
 from lifelog.dates import week_window, yesterday_window
 from lifelog.github import GitHubError, fetch_public_events, normalize
+from lifelog.leetcode import LeetCodeError, fetch_recent_accepted, normalize as normalize_leetcode
 from lifelog.manual import create_manual_event
 from lifelog.stats import week_stats
-from lifelog.sync import sync_github
+from lifelog.sync import sync_github, sync_leetcode
 
 
 def sample():
@@ -193,3 +194,65 @@ def test_cooldown_returns_remaining_seconds():
             return {"Item": {"nextAllowed": 130}}
 
     assert EventStore(Table()).try_start_sync("owner", "github", 110) == (False, 20)
+
+
+def test_leetcode_normalizes_recent_accepted_submission():
+    raw = {"id": "42", "title": "Two Sum", "titleSlug": "two-sum", "timestamp": "1760000000"}
+    event = normalize_leetcode(raw, "owner", "RitvikBinary")
+    assert event.id == "leetcode:RitvikBinary:42"
+    assert event.source == "leetcode"
+    assert event.category == "coding"
+    assert event.type == "accepted_submission"
+    assert event.timestamp == "2025-10-09T08:53:20Z"
+    assert event.metadata == {"problemUrl": "https://leetcode.com/problems/two-sum/"}
+
+
+def test_leetcode_sync_is_idempotent_and_empty_is_valid():
+    class Store:
+        def __init__(self): self.ids = set()
+        def put_if_new(self, event):
+            before = len(self.ids)
+            self.ids.add(event.id)
+            return len(self.ids) > before
+    store = Store()
+    raw = {"id": "42", "title": "Two Sum", "titleSlug": "two-sum", "timestamp": "1760000000"}
+    assert sync_leetcode(store, "owner", "RitvikBinary", lambda _: [raw])["inserted"] == 1
+    assert sync_leetcode(store, "owner", "RitvikBinary", lambda _: [raw])["inserted"] == 0
+    assert sync_leetcode(store, "owner", "RitvikBinary", lambda _: []) == {"fetched": 0, "inserted": 0, "skippedInvalid": 0, "scope": "recent_accepted_only"}
+
+
+def test_leetcode_provider_error_is_not_empty_success():
+    import io
+    from urllib.error import HTTPError
+    with pytest.raises(LeetCodeError):
+        fetch_recent_accepted("RitvikBinary", opener=lambda *_args, **_kwargs: io.BytesIO(b'{"errors":[{"message":"unavailable"}]}'))
+    def fail(request, timeout):
+        raise HTTPError(request.full_url, 429, "rate limited", {}, None)
+    with pytest.raises(LeetCodeError):
+        fetch_recent_accepted("RitvikBinary", opener=fail)
+
+
+def test_leetcode_route_is_owner_only_and_failure_is_isolated(monkeypatch):
+    import importlib
+    import json
+    api = importlib.import_module("lifelog.handler")
+
+    class Resource:
+        def Table(self, name): return object()
+    class Store:
+        def try_start_sync(self, owner_id, source, now_epoch):
+            assert source == "leetcode"
+            return True, 0
+    monkeypatch.setenv("OWNER_SUB", "owner")
+    monkeypatch.setenv("EVENTS_TABLE", "test-table")
+    monkeypatch.setenv("LEETCODE_USERNAME", "RitvikBinary")
+    monkeypatch.setattr(api.boto3, "resource", lambda service: Resource())
+    monkeypatch.setattr(api, "EventStore", lambda table: Store())
+    request = {"routeKey": "POST /api/v1/integrations/leetcode/sync", "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "other"}}}}}
+    assert api.handler(request, None)["statusCode"] == 403
+    request["requestContext"]["authorizer"]["jwt"]["claims"]["sub"] = "owner"
+    def unavailable(*args): raise LeetCodeError("provider failed")
+    monkeypatch.setattr(api, "sync_leetcode", unavailable)
+    result = api.handler(request, None)
+    assert result["statusCode"] == 502
+    assert json.loads(result["body"]) == {"error": "leetcode_unavailable"}

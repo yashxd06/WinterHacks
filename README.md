@@ -6,7 +6,7 @@ LIFELOG is a personal-first data API and reflection app built for **AWS Winter H
 
 Instead of passively scrolling through strangers' updates on winter evenings, revisit your own progress. This is the product's motivation, not a claim of clinically proven behavior change.
 
-> **Status:** The API stack and [hosted app](https://main.d17pglftx3zvyo.amplifyapp.com/) are deployed in `ap-southeast-2`. Health, authentication rejection, CORS, and a real GitHub sync through Lambda and DynamoDB are verified. The owner reached the signed-in views; a sync cooldown UI fix has been deployed and awaits retest. The full Phase 1 gate remains open. See [progress](docs/PROGRESS.md).
+> **Status:** The API stack and [hosted app](https://main.d17pglftx3zvyo.amplifyapp.com/) are deployed in `ap-southeast-2`. GitHub sync works in the signed-in app. Phase 2 LeetCode sync is in progress; the public `RitvikBinary` profile currently returns no recent accepted submissions. The Phase 1 real-event frontend check remains open. See [progress](docs/PROGRESS.md).
 
 ## Planned MVP
 
@@ -37,11 +37,12 @@ GET  /api/v1/feed/yesterday             # deployed; authenticated browser path p
 GET  /api/v1/stats/week                 # deployed; authenticated browser path pending verification
 GET  /api/v1/integrations
 POST /api/v1/integrations/github/sync  # deployed; internal Lambda sync verified
+POST /api/v1/integrations/leetcode/sync # Phase 2; recent public accepted submissions only
 PATCH /api/v1/integrations/{source}
 POST /api/v1/events                    # deployed; authenticated browser path pending verification
 ```
 
-The other endpoints are proposed. The live health endpoint returns `200`, while unauthenticated feed and week requests return `401`. Personal data routes require Cognito JWT authentication and an owner ID check in Lambda. Authenticated calls through API Gateway still need verification.
+The other endpoints are proposed. The live health endpoint returns `200`, while unauthenticated feed and week requests return `401`. Personal data routes require Cognito JWT authentication and an owner ID check in Lambda. The LeetCode adapter uses the public, unofficial GraphQL recent accepted submission list (up to 20); zero returned submissions does not mean zero lifetime solves. It does not provide full history, failed attempts, or streaks.
 
 ## Development approach
 

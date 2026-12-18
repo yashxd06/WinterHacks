@@ -7,9 +7,10 @@ import boto3
 
 from .dates import week_window, yesterday_window
 from .github import GitHubError
+from .leetcode import LeetCodeError
 from .manual import create_manual_event
 from .store import EventStore
-from .sync import sync_github
+from .sync import sync_github, sync_leetcode
 from .stats import week_stats
 
 
@@ -42,6 +43,15 @@ def handler(event, context):
             result = sync_github(store, claims["sub"], os.environ["GITHUB_USERNAME"])
         except GitHubError:
             return reply(502, {"error": "github_unavailable"})
+        return reply(200, result)
+    if route == "POST /api/v1/integrations/leetcode/sync":
+        allowed, retry_after = store.try_start_sync(claims["sub"], "leetcode", int(time.time()))
+        if not allowed:
+            return reply(429, {"error": "sync_cooldown", "retryAfterSeconds": retry_after})
+        try:
+            result = sync_leetcode(store, claims["sub"], os.environ["LEETCODE_USERNAME"])
+        except LeetCodeError:
+            return reply(502, {"error": "leetcode_unavailable"})
         return reply(200, result)
     if route == "POST /api/v1/events":
         try:

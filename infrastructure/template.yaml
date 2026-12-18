@@ -8,6 +8,9 @@ Parameters:
   GitHubUsername:
     Type: String
     Default: yashxd06
+  LeetCodeUsername:
+    Type: String
+    Default: RitvikBinary
   OwnerTimezone:
     Type: String
     Default: Asia/Kolkata
@@ -109,6 +112,7 @@ Resources:
           OWNER_SUB: !Ref OwnerSub
           OWNER_TIMEZONE: !Ref OwnerTimezone
           GITHUB_USERNAME: !Ref GitHubUsername
+          LEETCODE_USERNAME: !Ref LeetCodeUsername
       Policies:
         - Version: '2012-10-17'
           Statement:
@@ -137,6 +141,12 @@ Resources:
           Properties:
             ApiId: !Ref Api
             Path: /api/v1/integrations/github/sync
+            Method: POST
+        SyncLeetCode:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /api/v1/integrations/leetcode/sync
             Method: POST
         CreateEvent:
           Type: HttpApi
