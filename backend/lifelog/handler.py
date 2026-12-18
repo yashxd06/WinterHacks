@@ -4,10 +4,11 @@ from datetime import datetime, timezone
 
 import boto3
 
-from .dates import yesterday_window
+from .dates import week_window, yesterday_window
 from .github import GitHubError
 from .store import EventStore
 from .sync import sync_github
+from .stats import week_stats
 
 
 def reply(status: int, body: dict) -> dict:
@@ -26,6 +27,11 @@ def handler(event, context):
         day, start, end = yesterday_window(datetime.now(timezone.utc), os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata"))
         events = store.list_between(claims["sub"], start, end)
         return reply(200, {"date": day, "timezone": os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata"), "events": events, "limit": 100})
+    if route == "GET /api/v1/stats/week":
+        zone = os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata")
+        week_start, start, end = week_window(datetime.now(timezone.utc), zone)
+        events = store.list_between(claims["sub"], start, end, limit=1001)
+        return reply(200, {"weekStart": week_start, "timezone": zone, "through": end.isoformat().replace("+00:00", "Z"), **week_stats(events[:1000], zone), "limit": 1000, "partial": len(events) > 1000})
     if route == "POST /api/v1/integrations/github/sync":
         try:
             result = sync_github(store, claims["sub"], os.environ["GITHUB_USERNAME"])

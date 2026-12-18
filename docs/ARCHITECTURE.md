@@ -11,7 +11,7 @@ The DynamoDB partition is `OWNER#<sub>`. Event sort keys are `EVENT#<UTC timesta
 - A GitHub `PushEvent` is one push event. It is **not** a commit count.
 - The adapter reads at most 100 recent public events per sync. GitHub's public event feed can be delayed or omit older activity. Private contributions are not included.
 - Unknown GitHub event types remain labeled by their source type. Invalid records are skipped and counted in the sync response.
-- Phase 1 exposes yesterday's feed only. Weekly statistics, other integrations, visibility controls, and scheduled sync are later milestones.
+- Yesterday's feed and current-week event counts are implemented locally. Neither route has been verified on AWS. Weekly counts are event counts by source/category/day, not commit counts. A response marked `partial` stops after 1,000 events.
 
 ## Deployment sequence
 

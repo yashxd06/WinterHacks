@@ -2,8 +2,9 @@ from datetime import datetime, timezone
 
 import pytest
 
-from lifelog.dates import yesterday_window
+from lifelog.dates import week_window, yesterday_window
 from lifelog.github import normalize
+from lifelog.stats import week_stats
 from lifelog.sync import sync_github
 
 
@@ -60,3 +61,21 @@ def test_personal_route_rejects_other_cognito_user(monkeypatch):
     monkeypatch.setenv("OWNER_SUB", "approved-owner")
     result = handler({"routeKey": "GET /api/v1/feed/yesterday", "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "someone-else"}}}}}, None)
     assert result["statusCode"] == 403
+
+
+def test_week_starts_monday_in_owner_timezone():
+    start_day, start, end = week_window(datetime(2026, 12, 17, 1, tzinfo=timezone.utc))
+    assert start_day == "2026-12-14"
+    assert start.isoformat() == "2026-12-13T18:30:00+00:00"
+    assert end.isoformat() == "2026-12-17T01:00:00+00:00"
+
+
+def test_week_counts_events_by_local_day_and_source():
+    events = [
+        {"timestamp": "2026-12-16T18:29:00Z", "source": "github", "category": "development"},
+        {"timestamp": "2026-12-16T18:31:00Z", "source": "github", "category": "development"},
+    ]
+    result = week_stats(events, "Asia/Kolkata")
+    assert result["eventCount"] == 2
+    assert result["eventsBySource"] == {"github": 2}
+    assert result["eventsByDay"] == {"2026-12-16": 1, "2026-12-17": 1}

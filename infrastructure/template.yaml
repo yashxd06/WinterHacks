@@ -115,6 +115,12 @@ Resources:
             ApiId: !Ref Api
             Path: /api/v1/feed/yesterday
             Method: GET
+        Week:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /api/v1/stats/week
+            Method: GET
         SyncGitHub:
           Type: HttpApi
           Properties:

@@ -6,7 +6,7 @@ LIFELOG is a personal-first data API and reflection app built for **AWS Winter H
 
 Instead of passively scrolling through strangers' updates on winter evenings, revisit your own progress. This is the product's motivation, not a claim of clinically proven behavior change.
 
-> **Status:** Phase 1 implementation in progress. Local backend tests pass; AWS deployment and the live end-to-end gate are not yet verified. Features described below remain planned unless explicitly marked implemented.
+> **Status:** Local GitHub and week-view work is in progress. AWS deployment and the real end-to-end gate are pending while non-root AWS access is configured. See [progress](docs/PROGRESS.md) for verified status.
 
 ## Planned MVP
 
@@ -30,18 +30,18 @@ Later possibilities include Codeforces, additional fitness platforms, book/movie
 | Hosting | AWS Amplify Hosting |
 | Operations | Amazon CloudWatch; EventBridge later |
 
-## Planned API
+## API status
 
 ```http
-GET  /api/v1/feed/yesterday
-GET  /api/v1/stats/week
+GET  /api/v1/feed/yesterday             # implemented locally; not deployed
+GET  /api/v1/stats/week                 # implemented locally; not deployed
 GET  /api/v1/integrations
-POST /api/v1/integrations/{source}/sync
+POST /api/v1/integrations/github/sync  # implemented locally; not deployed
 PATCH /api/v1/integrations/{source}
 POST /api/v1/events
 ```
 
-These endpoints are **proposed**, not yet guaranteed live. Personal data endpoints must be authenticated.
+The other endpoints are proposed. No endpoint is verified live. Personal data routes in the SAM template require Cognito JWT authentication and an owner ID check in Lambda.
 
 ## Development approach
 
@@ -50,9 +50,9 @@ These endpoints are **proposed**, not yet guaranteed live. Personal data endpoin
 3. **Phase 3:** correct yesterday and weekly aggregation, API explorer, edge-case tests.
 4. **Phase 4:** accessible UI polish, restrained GSAP/3D effects, deployment verification, documentation, demo and submission.
 
-Deploy a working vertical slice in Phase 1; do **not** wait until Phase 4 to test AWS.
+The owner approved a temporary sequence change while AWS SSO access is unavailable: continue locally tested work, keep the Phase 1 cloud gate open, then deploy and verify as soon as access is ready. Do not describe locally implemented routes as deployed.
 
-## Architecture (planned)
+## Architecture (target)
 
 ```text
 GitHub / LeetCode / Strava / Manual entries
@@ -87,7 +87,7 @@ Phase 1 local tests: `python -m pytest backend/tests -c backend/pytest.ini`.
 
 Frontend setup: copy `.env.example` to `frontend/.env.local`, fill in the deployed API and Cognito values, then run `npm install` and `npm run dev` from `frontend/`.
 
-See [Phase 1 architecture and deployment](docs/ARCHITECTURE.md) for the AWS sequence. No AWS deployment is verified yet.
+See [Phase 1 architecture and deployment](docs/ARCHITECTURE.md) and [progress](docs/PROGRESS.md). No AWS deployment is verified yet.
 
 Before cloud deployment, configure AWS billing alerts, least-privilege permissions, secure authentication, and server-side token storage. Never commit `.env`, API keys, OAuth tokens, or personal health data.
 

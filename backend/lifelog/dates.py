@@ -14,3 +14,13 @@ def yesterday_window(now: datetime, timezone_name: str = "Asia/Kolkata") -> tupl
 
 def utc_iso(value: datetime) -> str:
     return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def week_window(now: datetime, timezone_name: str = "Asia/Kolkata") -> tuple[str, datetime, datetime]:
+    if now.tzinfo is None:
+        raise ValueError("now must include timezone")
+    zone = ZoneInfo(timezone_name)
+    local_now = now.astimezone(zone)
+    monday = local_now.date() - timedelta(days=local_now.weekday())
+    start = datetime.combine(monday, time.min, zone).astimezone(timezone.utc)
+    return monday.isoformat(), start, now.astimezone(timezone.utc)

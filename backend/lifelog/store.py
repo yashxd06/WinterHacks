@@ -22,15 +22,20 @@ class EventStore:
     def list_between(self, owner_id: str, start: datetime, end: datetime, limit: int = 100) -> list[dict]:
         from boto3.dynamodb.conditions import Key
 
-        response = self.table.query(
-            KeyConditionExpression=Key("PK").eq(f"OWNER#{owner_id}") & Key("SK").between(
+        events = []
+        query = {
+            "KeyConditionExpression": Key("PK").eq(f"OWNER#{owner_id}") & Key("SK").between(
                 f"EVENT#{start.isoformat().replace('+00:00', 'Z')}",
                 f"EVENT#{end.isoformat().replace('+00:00', 'Z')}"),
-            Limit=limit + 1,
-        )
-        events = []
-        for item in response.get("Items", []):
-            if item["timestamp"] >= end.isoformat().replace("+00:00", "Z"):
-                continue
-            events.append({key: value for key, value in item.items() if key not in {"PK", "SK"}})
+            "Limit": min(limit, 100),
+        }
+        while len(events) < limit:
+            response = self.table.query(**query)
+            for item in response.get("Items", []):
+                if item["timestamp"] < end.isoformat().replace("+00:00", "Z"):
+                    events.append({key: value for key, value in item.items() if key not in {"PK", "SK"}})
+            if not response.get("LastEvaluatedKey"):
+                break
+            query["ExclusiveStartKey"] = response["LastEvaluatedKey"]
+            query["Limit"] = min(limit - len(events), 100)
         return events[:limit]

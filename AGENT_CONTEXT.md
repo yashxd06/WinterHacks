@@ -148,6 +148,10 @@ Keep endpoints and response schemas versioned, documented, and tested. Add a rea
 
 **Do not defer all deployment until Phase 4.** AWS must work in Phase 1; Phase 4 is production verification.
 
+### Current execution adjustment (2026-12-18)
+
+The owner approved continuing local development while non-root AWS SSO access is being configured. The Phase 1 AWS gate remains open: no deployment or end-to-end claim is valid until a real GitHub event is verified through DynamoDB, the authenticated API, and the hosted frontend. In the meantime, work may proceed in small, locally tested increments on the week view, API correctness, and other source adapters. Do not treat local completion as cloud completion. Resume the Phase 1 deployment gate as soon as the AWS profile is available, before submission or claims that the MVP is live. Track exact status in `docs/PROGRESS.md`.
+
 ## 9. Instructions to coding agents
 
 1. Read this document and inspect repository state before proposing changes.
