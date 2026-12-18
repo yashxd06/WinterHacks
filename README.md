@@ -6,7 +6,7 @@ LIFELOG is a personal-first data API and reflection app built for **AWS Winter H
 
 Instead of passively scrolling through strangers' updates on winter evenings, revisit your own progress. This is the product's motivation, not a claim of clinically proven behavior change.
 
-> **Status:** The API stack and [hosted app](https://main.d17pglftx3zvyo.amplifyapp.com/) are deployed in `ap-southeast-2`. GitHub sync works in the signed-in app. The corrected LeetCode sync reached the public profile from Lambda and returned 331 lifetime distinct solves and 1 calendar submission for 2026-12-17. The Phase 1 real-event frontend check remains open. See [progress](docs/PROGRESS.md).
+> **Status:** The API stack and [hosted app](https://main.d17pglftx3zvyo.amplifyapp.com/) are deployed in `ap-southeast-2`. GitHub and LeetCode syncs, source settings routes, and the hosted settings UI are deployed. The corrected LeetCode sync returned 331 lifetime distinct solves and 1 calendar submission for 2026-12-17. Health Connect is planned for a Samsung S25 companion app and is not connected yet. The Phase 1 real-event frontend check remains open. See [progress](docs/PROGRESS.md).
 
 ## Planned MVP
 
@@ -35,10 +35,10 @@ Later possibilities include Codeforces, additional fitness platforms, book/movie
 ```http
 GET  /api/v1/feed/yesterday             # deployed; authenticated browser path pending verification
 GET  /api/v1/stats/week                 # deployed; authenticated browser path pending verification
-GET  /api/v1/integrations               # source status and settings
+GET  /api/v1/integrations               # deployed; source status and settings
 POST /api/v1/integrations/github/sync  # deployed; internal Lambda sync verified
 POST /api/v1/integrations/leetcode/sync # deployed; recent public accepted submissions only
-PATCH /api/v1/integrations/{source}     # enabled/visible for GitHub, LeetCode, manual
+PATCH /api/v1/integrations/{source}     # deployed; enabled/visible for GitHub, LeetCode, manual
 POST /api/v1/events                    # deployed; authenticated browser path pending verification
 ```
 

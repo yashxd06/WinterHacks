@@ -13,7 +13,7 @@ Updated: 2026-12-19
 - Phase 1 local verification: 17 backend tests, frontend production build, SAM lint, and SAM build passed on 2026-12-18. Phase 2 verification is recorded below.
 - Phase 2 local verification: 21 backend tests, frontend production build, SAM lint, and SAM build passed on 2026-12-18.
 - Phase 2 source settings API and UI are implemented locally: owner-scoped enabled/visible flags, source status, hidden-history preservation, disabled-sync checks, and an explicit unconnected Health Connect state. The owner replaced Strava with Health Connect; an Android companion and data upload are not implemented.
-- Source settings local gate: 30 backend tests, frontend production build, and SAM lint passed on 2026-12-19. AWS deployment waits for a refreshed `aws login` session.
+- Source settings local gate: 30 backend tests, frontend production build, SAM lint, and SAM build passed on 2026-12-19.
 
 ## Verified on AWS
 
@@ -27,11 +27,13 @@ Updated: 2026-12-19
 - Phase 2 stack update reached `UPDATE_COMPLETE`. Internal Lambda LeetCode sync returned `200` with `fetched: 0` and no provider errors for `RitvikBinary`; an unauthenticated request to the new API route returned `401`. Amplify job succeeded, and the hosted bundle contains the LeetCode sync control. A zero result describes only the public recent accepted submission window.
 - Follow-up investigation found the recent accepted and recent all-submission lists both empty while the same public profile returned 331 distinct problems solved and one calendar submission on 2026-12-17. The first LeetCode UI therefore understated activity. The adapter now stores a calendar/solved snapshot and the Yesterday API returns the distinct source summaries.
 - The corrected Lambda sync returned `totalSolved: 331` and `yesterdaySubmissions: 1` for `2026-12-17`, and the deployed Yesterday handler read those stored values alongside `githubPublicEvents: 0`. Daily calendar submissions are not daily distinct problems solved. The public recent accepted list remains empty, so no individual LeetCode event is claimed.
+- Source settings stack update reached `UPDATE_COMPLETE`. An internal owner-scoped read returned GitHub, LeetCode, and manual enabled/visible and Health Connect unconnected. Unauthenticated `GET /api/v1/integrations` returned `401`; PATCH CORS preflight from the hosted origin returned `204` with PATCH allowed. Amplify deployment succeeded and the hosted bundle includes source settings and the Health Connect unavailable message.
+- A deployed internal PATCH of manual visibility to its existing `true` value returned `200` with manual still enabled and visible. This verified the write route without changing the owner's current behavior.
 
 ## Pending verification
 
 - Verify the corrected LeetCode counts in an authenticated browser session. Manual activity creation through the hosted frontend remains unverified. Browser automation was unavailable on this Windows session.
-- Deploy and verify source settings before calling them live. Confirm the available Android device and whether a companion APK can be installed before attempting Health Connect integration.
+- Verify settings changes and visibility through the signed-in browser. The owner can install a companion APK on a Samsung S25; Android version and permission availability still need confirmation before Health Connect implementation.
 - No current GitHub event exists for yesterday or this week. Do not fabricate one to satisfy the demo; use a real later event or clearly labeled manual activity to demonstrate the views.
 - Only then close the Phase 1 gate and describe the application as live.
 

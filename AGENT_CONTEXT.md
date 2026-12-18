@@ -164,6 +164,10 @@ The owner selected `ap-southeast-2` as the deployment region after verifying Clo
 
 The owner approved the resources in `docs/DEPLOYMENT_PLAN.md`. The first stack attempt rolled back on the account's Lambda reserved-concurrency quota; the owner explicitly approved cleanup of the failed stack and its empty retained table. The corrected stack, Cognito Lite pool, authenticated HTTP API, DynamoDB table, and Amplify Hosting app are now deployed in `ap-southeast-2`. Health returns `200`, unauthenticated personal routes return `401`, and CORS accepts the exact hosted origin. An internal Lambda invocation fetched one real public GitHub event and stored it; a repeat sync inserted zero duplicates. That event is from August 2026, so current Yesterday and This week views correctly have no GitHub events. Signed-in browser verification through API Gateway remains pending; do not mark the Phase 1 gate complete until that succeeds. The historical preflight statements above describe their original dates, not the current resource state.
 
+### Phase 2 update (2026-12-19)
+
+The owner confirmed GitHub and LeetCode syncs in the signed-in app. LeetCode calendar submissions and lifetime distinct solves are now separate metrics. Source settings routes and UI are deployed; Health Connect is explicitly unconnected. The owner selected a Samsung S25 and can install an APK for a future Android companion. Do not claim Health Connect data is available until that client, permissions, upload, and real device data have been verified. The earlier AWS and browser notes above are historical status records; see `docs/PROGRESS.md` for the current state.
+
 ## 9. Instructions to coding agents
 
 1. Read this document and inspect repository state before proposing changes.
