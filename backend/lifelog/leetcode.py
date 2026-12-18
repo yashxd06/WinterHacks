@@ -1,4 +1,4 @@
-"""Public, limited LeetCode accepted-submission adapter."""
+"""Public LeetCode profile adapter with distinct calendar and solved metrics."""
 
 import json
 from datetime import datetime, timezone
@@ -12,11 +12,20 @@ class LeetCodeError(Exception):
     pass
 
 
-QUERY = "query recentAcSubmissions($username: String!, $limit: Int!) { recentAcSubmissionList(username: $username, limit: $limit) { id title titleSlug timestamp } }"
+QUERY = """query publicActivity($username: String!, $year: Int!, $limit: Int!) {
+  matchedUser(username: $username) {
+    username
+    submitStatsGlobal { acSubmissionNum { difficulty count } }
+    userCalendar(year: $year) { submissionCalendar }
+  }
+  recentAcSubmissionList(username: $username, limit: $limit) {
+    id title titleSlug timestamp
+  }
+}"""
 
 
-def fetch_recent_accepted(username: str, opener=urlopen) -> list[dict]:
-    payload = json.dumps({"query": QUERY, "variables": {"username": username, "limit": 20}}).encode()
+def fetch_public_profile(username: str, year: int, opener=urlopen) -> dict:
+    payload = json.dumps({"query": QUERY, "variables": {"username": username, "year": year, "limit": 20}}).encode()
     request = Request("https://leetcode.com/graphql", payload, {
         "Content-Type": "application/json",
         "User-Agent": "LIFELOG-hackathon/1.0",
@@ -25,14 +34,30 @@ def fetch_recent_accepted(username: str, opener=urlopen) -> list[dict]:
     try:
         with opener(request, timeout=10) as response:
             result = json.load(response)
-    except (HTTPError, URLError, TimeoutError, ValueError, OSError) as exc:
-        raise LeetCodeError("LeetCode request failed") from exc
-    if not isinstance(result, dict) or result.get("errors"):
-        raise LeetCodeError("LeetCode returned an error")
-    submissions = result.get("data", {}).get("recentAcSubmissionList")
-    if not isinstance(submissions, list):
-        raise LeetCodeError("LeetCode response did not include recent submissions")
-    return submissions
+        if not isinstance(result, dict) or result.get("errors"):
+            raise ValueError("GraphQL error")
+        data = result["data"]
+        user = data["matchedUser"]
+        if not isinstance(user, dict) or user["username"].lower() != username.lower():
+            raise ValueError("profile unavailable")
+        totals = user["submitStatsGlobal"]["acSubmissionNum"]
+        solved = next(int(item["count"]) for item in totals if item["difficulty"] == "All")
+        raw_calendar = json.loads(user["userCalendar"]["submissionCalendar"])
+        if not isinstance(raw_calendar, dict) or solved < 0:
+            raise ValueError("invalid profile values")
+        calendar = {}
+        for epoch_day, count in raw_calendar.items():
+            day = datetime.fromtimestamp(int(epoch_day), timezone.utc).date().isoformat()
+            daily_count = int(count)
+            if daily_count < 0:
+                raise ValueError("invalid calendar count")
+            calendar[day] = daily_count
+        recent = data["recentAcSubmissionList"]
+        if not isinstance(recent, list):
+            raise ValueError("recent list unavailable")
+        return {"totalSolved": solved, "dailySubmissions": calendar, "recentAccepted": recent}
+    except (HTTPError, URLError, TimeoutError, ValueError, KeyError, TypeError, StopIteration, OSError, OverflowError) as exc:
+        raise LeetCodeError("LeetCode public profile unavailable") from exc
 
 
 def normalize(raw: dict, owner_id: str, username: str) -> LifeEvent:

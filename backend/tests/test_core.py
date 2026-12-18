@@ -4,7 +4,7 @@ import pytest
 
 from lifelog.dates import week_window, yesterday_window
 from lifelog.github import GitHubError, fetch_public_events, normalize
-from lifelog.leetcode import LeetCodeError, fetch_recent_accepted, normalize as normalize_leetcode
+from lifelog.leetcode import LeetCodeError, fetch_public_profile, normalize as normalize_leetcode
 from lifelog.manual import create_manual_event
 from lifelog.stats import week_stats
 from lifelog.sync import sync_github, sync_leetcode
@@ -209,27 +209,48 @@ def test_leetcode_normalizes_recent_accepted_submission():
 
 def test_leetcode_sync_is_idempotent_and_empty_is_valid():
     class Store:
-        def __init__(self): self.ids = set()
+        def __init__(self): self.ids = set(); self.snapshot = None
         def put_if_new(self, event):
             before = len(self.ids)
             self.ids.add(event.id)
             return len(self.ids) > before
+        def save_leetcode_snapshot(self, owner_id, total_solved, calendar, synced_at):
+            self.snapshot = (owner_id, total_solved, calendar, synced_at)
     store = Store()
     raw = {"id": "42", "title": "Two Sum", "titleSlug": "two-sum", "timestamp": "1760000000"}
-    assert sync_leetcode(store, "owner", "RitvikBinary", lambda _: [raw])["inserted"] == 1
-    assert sync_leetcode(store, "owner", "RitvikBinary", lambda _: [raw])["inserted"] == 0
-    assert sync_leetcode(store, "owner", "RitvikBinary", lambda _: []) == {"fetched": 0, "inserted": 0, "skippedInvalid": 0, "scope": "recent_accepted_only"}
+    now = datetime(2026, 12, 18, 12, tzinfo=timezone.utc)
+    profile = {"recentAccepted": [raw], "totalSolved": 331, "dailySubmissions": {"2026-12-17": 1}}
+    assert sync_leetcode(store, "owner", "RitvikBinary", lambda _user, _year: profile, now=now)["inserted"] == 1
+    assert sync_leetcode(store, "owner", "RitvikBinary", lambda _user, _year: profile, now=now)["inserted"] == 0
+    result = sync_leetcode(store, "owner", "RitvikBinary", lambda _user, _year: profile | {"recentAccepted": []}, now=now)
+    assert result["yesterdaySubmissions"] == 1
+    assert result["totalSolved"] == 331
+    assert result["fetchedRecentAccepted"] == 0
+    assert store.snapshot[:3] == ("owner", 331, {"2026-12-17": 1})
 
 
 def test_leetcode_provider_error_is_not_empty_success():
     import io
     from urllib.error import HTTPError
     with pytest.raises(LeetCodeError):
-        fetch_recent_accepted("RitvikBinary", opener=lambda *_args, **_kwargs: io.BytesIO(b'{"errors":[{"message":"unavailable"}]}'))
+        fetch_public_profile("RitvikBinary", 2026, opener=lambda *_args, **_kwargs: io.BytesIO(b'{"errors":[{"message":"unavailable"}]}'))
     def fail(request, timeout):
         raise HTTPError(request.full_url, 429, "rate limited", {}, None)
     with pytest.raises(LeetCodeError):
-        fetch_recent_accepted("RitvikBinary", opener=fail)
+        fetch_public_profile("RitvikBinary", 2026, opener=fail)
+
+
+def test_leetcode_public_profile_parses_distinct_solved_and_daily_submissions():
+    import io
+    import json
+    payload = {"data": {"matchedUser": {"username": "RitvikBinary",
+        "submitStatsGlobal": {"acSubmissionNum": [{"difficulty": "All", "count": 331}]},
+        "userCalendar": {"submissionCalendar": json.dumps({"1797465600": 1, "1797552000": 3})}},
+        "recentAcSubmissionList": []}}
+    profile = fetch_public_profile("RitvikBinary", 2026, opener=lambda *_args, **_kwargs: io.BytesIO(json.dumps(payload).encode()))
+    assert profile["totalSolved"] == 331
+    assert profile["dailySubmissions"]["2026-12-17"] == 1
+    assert profile["recentAccepted"] == []
 
 
 def test_leetcode_route_is_owner_only_and_failure_is_isolated(monkeypatch):
@@ -251,8 +272,32 @@ def test_leetcode_route_is_owner_only_and_failure_is_isolated(monkeypatch):
     request = {"routeKey": "POST /api/v1/integrations/leetcode/sync", "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "other"}}}}}
     assert api.handler(request, None)["statusCode"] == 403
     request["requestContext"]["authorizer"]["jwt"]["claims"]["sub"] = "owner"
-    def unavailable(*args): raise LeetCodeError("provider failed")
+    def unavailable(*args, **kwargs): raise LeetCodeError("provider failed")
     monkeypatch.setattr(api, "sync_leetcode", unavailable)
     result = api.handler(request, None)
     assert result["statusCode"] == 502
     assert json.loads(result["body"]) == {"error": "leetcode_unavailable"}
+
+
+def test_yesterday_summary_keeps_github_events_separate_from_leetcode_calendar(monkeypatch):
+    import importlib
+    import json
+    api = importlib.import_module("lifelog.handler")
+    class Resource:
+        def Table(self, name): return object()
+    class Store:
+        def list_between(self, owner_id, start, end):
+            return [{"source": "github", "timestamp": "2026-12-17T12:00:00Z"},
+                    {"source": "manual", "timestamp": "2026-12-17T13:00:00Z"}]
+        def get_leetcode_snapshot(self, owner_id):
+            return {"totalSolved": 331, "dailySubmissions": {"2026-12-17": 1}, "syncedAt": "2026-12-18T12:00:00Z"}
+    monkeypatch.setenv("OWNER_SUB", "owner")
+    monkeypatch.setenv("EVENTS_TABLE", "test-table")
+    monkeypatch.setattr(api.boto3, "resource", lambda service: Resource())
+    monkeypatch.setattr(api, "EventStore", lambda table: Store())
+    monkeypatch.setattr(api, "yesterday_window", lambda now, zone: ("2026-12-17", None, None))
+    request = {"routeKey": "GET /api/v1/feed/yesterday", "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "owner"}}}}}
+    summary = json.loads(api.handler(request, None)["body"])["summary"]
+    assert summary["githubPublicEvents"] == 1
+    assert summary["leetcode"]["calendarSubmissions"] == 1
+    assert summary["leetcode"]["totalSolved"] == 331

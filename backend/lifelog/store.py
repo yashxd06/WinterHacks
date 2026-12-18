@@ -37,6 +37,14 @@ class EventStore:
                 return False, max(1, int(item.get("nextAllowed", now_epoch + 1)) - now_epoch)
             raise
 
+    def save_leetcode_snapshot(self, owner_id: str, total_solved: int, daily_submissions: dict[str, int], synced_at: str) -> None:
+        self.table.put_item(Item={"PK": f"OWNER#{owner_id}", "SK": "SNAPSHOT#leetcode",
+                                  "totalSolved": total_solved, "dailySubmissions": daily_submissions,
+                                  "syncedAt": synced_at})
+
+    def get_leetcode_snapshot(self, owner_id: str) -> dict | None:
+        return self.table.get_item(Key={"PK": f"OWNER#{owner_id}", "SK": "SNAPSHOT#leetcode"}).get("Item")
+
     def list_between(self, owner_id: str, start: datetime, end: datetime, limit: int = 100) -> list[dict]:
         from boto3.dynamodb.conditions import Key
 

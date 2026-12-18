@@ -4,7 +4,7 @@ import type { User } from 'oidc-client-ts'
 import { auth } from './auth'
 
 type LifeEvent = { id: string; title: string; timestamp: string; type: string; source: string }
-type Feed = { date: string; timezone: string; events: LifeEvent[] }
+type Feed = { date: string; timezone: string; events: LifeEvent[]; summary: { githubPublicEvents: number; leetcode: null | { calendarSubmissions: number; totalSolved: number; syncedAt: string } } }
 type WeekStats = { weekStart: string; timezone: string; through: string; eventCount: number; eventsBySource: Record<string, number>; eventsByCategory: Record<string, number>; eventsByDay: Record<string, number>; partial: boolean; limit: number }
 const apiBase = import.meta.env.VITE_API_BASE_URL as string
 
@@ -82,9 +82,9 @@ export default function App() {
         return
       }
       if (!response.ok) throw new Error(`LeetCode sync failed (${response.status})`)
-      const result = await response.json() as { fetched: number; inserted: number }
+      const result = await response.json() as { totalSolved: number; yesterdaySubmissions: number }
       setLeetcodeWaitSeconds(60); setLeetcodeRetryAt(Date.now() + 60_000)
-      setSyncNotice(`LeetCode sync completed: ${result.fetched} recent accepted submissions available, ${result.inserted} new events.`)
+      setSyncNotice(`LeetCode sync completed: ${result.totalSolved} total problems solved; ${result.yesterdaySubmissions} submissions on yesterday's LeetCode calendar date.`)
       await load(user)
     } catch (reason) { setError(String(reason)) }
     finally { setBusy(false) }
@@ -146,7 +146,7 @@ export default function App() {
   }
 
   return <main className="mx-auto max-w-2xl px-6 py-12">
-    <header className="mb-12"><p className="text-sm uppercase tracking-widest text-sky-300">LIFELOG</p><h1 className="mt-3 text-4xl font-semibold">Yesterday, in your own words.</h1><p className="mt-3 text-slate-300">A finite look at GitHub, recent accepted LeetCode submissions, and manually logged activity.</p></header>
+    <header className="mb-12"><p className="text-sm uppercase tracking-widest text-sky-300">LIFELOG</p><h1 className="mt-3 text-4xl font-semibold">Yesterday, in your own words.</h1><p className="mt-3 text-slate-300">A finite look at GitHub, LeetCode, and manually logged activity.</p></header>
     {!user ? <><button onClick={() => void auth.signinRedirect()} className="button">Sign in</button>{error && <p role="alert" className="mt-5 text-rose-300">{error}</p>}</> : <>
       <div className="mb-2 flex flex-wrap items-center gap-3"><button onClick={() => void sync()} disabled={busy || syncWaitSeconds > 0} className="button">{syncWaitSeconds > 0 ? `GitHub in ${syncWaitSeconds}s` : 'Sync GitHub'}</button><button onClick={() => void syncLeetCode()} disabled={busy || leetcodeWaitSeconds > 0} className="button">{leetcodeWaitSeconds > 0 ? `LeetCode in ${leetcodeWaitSeconds}s` : 'Sync LeetCode'}</button><button onClick={() => void signOut()} className="text-sm text-slate-300 underline">Sign out</button></div>
       {syncNotice && <p role="status" className="mb-6 text-sm text-slate-300">{syncNotice}</p>}
@@ -160,8 +160,9 @@ export default function App() {
       {busy && <p role="status">Loading…</p>}
       {error && <p role="alert" className="mb-6 text-rose-300">{error}</p>}
       <nav aria-label="Activity views" className="mb-6 flex gap-4"><button className={view === 'yesterday' ? 'font-semibold text-sky-300' : 'text-slate-300'} onClick={() => setView('yesterday')}>Yesterday</button><button className={view === 'week' ? 'font-semibold text-sky-300' : 'text-slate-300'} onClick={() => setView('week')}>This week</button></nav>
-      {view === 'yesterday' && feed && <section><h2 className="text-2xl font-medium">{feed.date}</h2><p className="mb-6 text-sm text-slate-400">{feed.timezone} · GitHub, recent accepted LeetCode, and manual events</p>
-        {feed.events.length === 0 ? <p className="rounded-xl border border-slate-700 p-6">No activity is available for yesterday. GitHub public activity can appear with a delay.</p> :
+      {view === 'yesterday' && feed && <section><h2 className="text-2xl font-medium">{feed.date}</h2><p className="mb-3 text-sm text-slate-400">{feed.timezone} · GitHub events and manual activity</p>
+        <div className="mb-6 rounded-xl border border-slate-700 p-5"><p>GitHub: {feed.summary.githubPublicEvents} public events</p><p>LeetCode: {feed.summary.leetcode ? `${feed.summary.leetcode.calendarSubmissions} calendar submissions` : 'sync to see submissions'}</p>{feed.summary.leetcode && <p>LeetCode total: {feed.summary.leetcode.totalSolved} distinct problems solved</p>}<p className="mt-2 text-xs text-slate-400">LeetCode daily counts use its calendar date and include all submissions, not only accepted ones.</p></div>
+        {feed.events.length === 0 ? <p className="rounded-xl border border-slate-700 p-6">No individual events are available for yesterday. LeetCode calendar counts appear above; GitHub public activity can appear with a delay.</p> :
           <ol className="space-y-3">{feed.events.map(item => <li key={item.id} className="rounded-xl border border-slate-700 bg-slate-900 p-5"><p className="font-medium">{item.title}</p><p className="mt-2 text-sm text-slate-400">{new Date(item.timestamp).toLocaleTimeString('en-IN', { timeZone: feed.timezone, hour: '2-digit', minute: '2-digit' })} · {item.source} · {item.type}</p></li>)}</ol>}
       </section>}
       {view === 'week' && week && <section><h2 className="text-2xl font-medium">This week</h2><p className="mb-6 text-sm text-slate-400">Since Monday {week.weekStart} · {week.timezone}</p><p className="mb-5 text-xl">{week.eventCount} events</p>{week.partial && <p role="status" className="mb-5 text-amber-300">Only the first {week.limit} events are counted.</p>}

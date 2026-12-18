@@ -11,6 +11,8 @@ The DynamoDB partition is `OWNER#<sub>`. Event sort keys are `EVENT#<UTC timesta
 - A GitHub `PushEvent` is one push event. It is **not** a commit count.
 - The adapter reads at most 100 recent public events per sync. GitHub's public event feed can be delayed or omit older activity. Private contributions are not included.
 - Unknown GitHub event types remain labeled by their source type. Invalid records are skipped and counted in the sync response.
+- LeetCode's public profile gives an all-time distinct-problems-solved total and a calendar keyed by LeetCode day with counts of submissions of any outcome. They are stored as an owner-scoped snapshot in the existing DynamoDB table. They are separate metrics and are not fabricated as individual `LifeEvent` records. The recent accepted submission list can be empty even when the calendar has activity.
+- Yesterday shows GitHub public event count from the returned event feed, LeetCode calendar submission count for the matching date, and the LeetCode lifetime solved total. LeetCode's calendar date may not match the configured owner timezone at day boundaries; the UI labels it as a calendar count.
 - Manual creation accepts a short title, UTC timestamp, and `reading`, `entertainment`, or `other` category. The API creates an owner-scoped stable ID. Update and delete are pending.
 - Yesterday's feed and current-week event counts are deployed. The handlers were tested through internal Lambda invocation; authenticated API Gateway calls and the signed-in frontend remain to be verified. Weekly counts are event counts by source/category/day, not commit counts. A response marked `partial` stops after 1,000 events.
 

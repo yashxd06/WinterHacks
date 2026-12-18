@@ -23,10 +23,12 @@ Updated: 2026-12-18
 - The owner reached the signed-in app and reported Yesterday and This week looked fine, but Sync GitHub showed a generic `429`. The deployed backend now returns the remaining cooldown seconds (54 seconds observed on an immediate retry), and the hosted frontend now serves a countdown message. Owner retest of that UI is pending.
 - The owner subsequently confirmed GitHub sync works in the hosted app.
 - Phase 2 stack update reached `UPDATE_COMPLETE`. Internal Lambda LeetCode sync returned `200` with `fetched: 0` and no provider errors for `RitvikBinary`; an unauthenticated request to the new API route returned `401`. Amplify job succeeded, and the hosted bundle contains the LeetCode sync control. A zero result describes only the public recent accepted submission window.
+- Follow-up investigation found the recent accepted and recent all-submission lists both empty while the same public profile returned 331 distinct problems solved and one calendar submission on 2026-12-17. The first LeetCode UI therefore understated activity. The adapter now stores a calendar/solved snapshot and the Yesterday API returns the distinct source summaries.
+- The corrected Lambda sync returned `totalSolved: 331` and `yesterdaySubmissions: 1` for `2026-12-17`, and the deployed Yesterday handler read those stored values alongside `githubPublicEvents: 0`. Daily calendar submissions are not daily distinct problems solved. The public recent accepted list remains empty, so no individual LeetCode event is claimed.
 
 ## Pending verification
 
-- Verify the LeetCode button in an authenticated browser session. Manual activity creation through the hosted frontend remains unverified. Browser automation was unavailable on this Windows session.
+- Verify the corrected LeetCode counts in an authenticated browser session. Manual activity creation through the hosted frontend remains unverified. Browser automation was unavailable on this Windows session.
 - No current GitHub event exists for yesterday or this week. Do not fabricate one to satisfy the demo; use a real later event or clearly labeled manual activity to demonstrate the views.
 - Only then close the Phase 1 gate and describe the application as live.
 

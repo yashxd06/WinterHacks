@@ -6,7 +6,7 @@ LIFELOG is a personal-first data API and reflection app built for **AWS Winter H
 
 Instead of passively scrolling through strangers' updates on winter evenings, revisit your own progress. This is the product's motivation, not a claim of clinically proven behavior change.
 
-> **Status:** The API stack and [hosted app](https://main.d17pglftx3zvyo.amplifyapp.com/) are deployed in `ap-southeast-2`. GitHub sync works in the signed-in app. The Phase 2 LeetCode route and UI are deployed; an internal AWS sync reached the public `RitvikBinary` profile and returned zero recent accepted submissions. The Phase 1 real-event frontend check remains open. See [progress](docs/PROGRESS.md).
+> **Status:** The API stack and [hosted app](https://main.d17pglftx3zvyo.amplifyapp.com/) are deployed in `ap-southeast-2`. GitHub sync works in the signed-in app. The corrected LeetCode sync reached the public profile from Lambda and returned 331 lifetime distinct solves and 1 calendar submission for 2026-12-17. The Phase 1 real-event frontend check remains open. See [progress](docs/PROGRESS.md).
 
 ## Planned MVP
 
@@ -42,7 +42,7 @@ PATCH /api/v1/integrations/{source}
 POST /api/v1/events                    # deployed; authenticated browser path pending verification
 ```
 
-The other endpoints are proposed. The live health endpoint returns `200`, while unauthenticated feed and week requests return `401`. Personal data routes require Cognito JWT authentication and an owner ID check in Lambda. The LeetCode adapter uses the public, unofficial GraphQL recent accepted submission list (up to 20); zero returned submissions does not mean zero lifetime solves. It does not provide full history, failed attempts, or streaks.
+The other endpoints are proposed. The live health endpoint returns `200`, while unauthenticated feed and week requests return `401`. Personal data routes require Cognito JWT authentication and an owner ID check in Lambda. LeetCode's public, unofficial GraphQL profile exposes a lifetime distinct-problems-solved total and a calendar of daily **submissions**. Daily submissions include accepted and other attempts; they are not daily distinct problems solved. Its recent accepted submission list currently returns empty for this profile despite calendar activity, so LIFELOG cannot show individual LeetCode submissions from that list.
 
 ## Development approach
 

@@ -29,7 +29,15 @@ def handler(event, context):
     if route == "GET /api/v1/feed/yesterday":
         day, start, end = yesterday_window(datetime.now(timezone.utc), os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata"))
         events = store.list_between(claims["sub"], start, end)
-        return reply(200, {"date": day, "timezone": os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata"), "events": events, "limit": 100})
+        snapshot = store.get_leetcode_snapshot(claims["sub"])
+        leetcode = None if snapshot is None else {
+            "calendarSubmissions": int(snapshot.get("dailySubmissions", {}).get(day, 0)),
+            "totalSolved": int(snapshot["totalSolved"]), "syncedAt": snapshot["syncedAt"],
+        }
+        return reply(200, {"date": day, "timezone": os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata"),
+                           "events": events, "limit": 100,
+                           "summary": {"githubPublicEvents": sum(item["source"] == "github" for item in events),
+                                       "leetcode": leetcode}})
     if route == "GET /api/v1/stats/week":
         zone = os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata")
         week_start, start, end = week_window(datetime.now(timezone.utc), zone)
@@ -49,7 +57,8 @@ def handler(event, context):
         if not allowed:
             return reply(429, {"error": "sync_cooldown", "retryAfterSeconds": retry_after})
         try:
-            result = sync_leetcode(store, claims["sub"], os.environ["LEETCODE_USERNAME"])
+            result = sync_leetcode(store, claims["sub"], os.environ["LEETCODE_USERNAME"],
+                                   timezone_name=os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata"))
         except LeetCodeError:
             return reply(502, {"error": "leetcode_unavailable"})
         return reply(200, result)
