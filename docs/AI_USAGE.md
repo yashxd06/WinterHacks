@@ -4,4 +4,4 @@ Codex assisted with the Phase 1 architecture, backend, infrastructure template, 
 
 Codex also assisted with the locally tested week view, manual activity creation, and progress tracking. No AWS deployment has been verified.
 
-Codex prepared the `ap-southeast-2` deployment plan, performed read-only AWS permission checks, and validated the SAM package locally. It has not created any LIFELOG AWS resources.
+Codex prepared the `ap-southeast-2` deployment plan, performed read-only AWS permission checks, and validated the SAM package locally. The first approved SAM deployment rolled back after a Lambda concurrency quota error; the empty table and SAM artifact bucket remain.

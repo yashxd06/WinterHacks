@@ -103,7 +103,6 @@ Resources:
       Runtime: python3.12
       Timeout: 20
       MemorySize: 128
-      ReservedConcurrentExecutions: 2
       Environment:
         Variables:
           EVENTS_TABLE: !Ref EventsTable

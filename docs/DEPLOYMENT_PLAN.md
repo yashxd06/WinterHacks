@@ -1,6 +1,6 @@
 # Phase 1 deployment plan
 
-Status: prepared locally; no LIFELOG AWS resources created. Active region: `ap-southeast-2`; profile: `hackathon-project`.
+Status: first approved attempt rolled back; cleanup and corrected retry pending. Active region: `ap-southeast-2`; profile: `hackathon-project`.
 
 ## Preconditions
 
@@ -39,7 +39,7 @@ After the API stack is working, create one **manual-deploy Amplify Hosting app**
 
 ## Costs and limits
 
-The stack has usage-based charges for API Gateway requests, Lambda requests and duration, DynamoDB reads/writes/storage, CloudWatch logs, Cognito active users, Amplify Hosting, and SAM artifact storage. The small personal demo is expected to use little capacity, but a budget alert does not cap spending. The Lambda concurrency limit is two, GitHub sync has a 60-second cooldown, each sync reads at most 100 public events, and logs expire after seven days. No provisioned database throughput, NAT gateway, Cognito Essentials or Plus tier, or 3D hosting service is requested. Confirm current pricing and the account's plan before approval.
+The stack has usage-based charges for API Gateway requests, Lambda requests and duration, DynamoDB reads/writes/storage, CloudWatch logs, Cognito active users, Amplify Hosting, and SAM artifact storage. The small personal demo is expected to use little capacity, but a budget alert does not cap spending. GitHub sync has a 60-second cooldown, each sync reads at most 100 public events, and logs expire after seven days. Lambda uses the account's unreserved concurrency because this account's small concurrency quota rejects a reservation of two. No provisioned database throughput, NAT gateway, Cognito Essentials or Plus tier, or 3D hosting service is requested. Confirm current pricing and the account's plan before approval.
 
 Pricing references: [API Gateway](https://aws.amazon.com/api-gateway/pricing/), [Lambda](https://aws.amazon.com/lambda/pricing/), [DynamoDB](https://aws.amazon.com/dynamodb/pricing/), [Cognito](https://aws.amazon.com/cognito/pricing/), [CloudWatch](https://aws.amazon.com/cloudwatch/pricing/), and [Amplify](https://aws.amazon.com/amplify/pricing/).
 
@@ -53,3 +53,7 @@ Pricing references: [API Gateway](https://aws.amazon.com/api-gateway/pricing/), 
 - SAM CLI 1.175.0 validated and built the template locally; backend tests and frontend build passed.
 
 No AWS resource creation is authorized by this document alone.
+
+## First deployment attempt (2026-12-18)
+
+The owner approved the listed resources and SAM began deployment. The managed artifact bucket was created. The app stack failed because the account could not reserve two Lambda concurrent executions while retaining the required minimum of ten unreserved. A read-only Lambda account settings call confirmed an account concurrency limit of ten, all unreserved. CloudFormation rolled back to `ROLLBACK_COMPLETE`; its Cognito and IAM resources were deleted. Its DynamoDB table was retained by policy and has zero items according to a consistent count scan. The local template now omits reserved concurrency. A retry requires explicit approval to delete the failed stack record and the empty retained table before creating a fresh stack; do not leave a duplicate table.

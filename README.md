@@ -6,7 +6,7 @@ LIFELOG is a personal-first data API and reflection app built for **AWS Winter H
 
 Instead of passively scrolling through strangers' updates on winter evenings, revisit your own progress. This is the product's motivation, not a claim of clinically proven behavior change.
 
-> **Status:** GitHub, week view, and manual-entry code is locally tested. AWS deployment is prepared for `ap-southeast-2` and awaits resource-creation approval and a billing alert. The real end-to-end gate remains open. See [progress](docs/PROGRESS.md) for verified status.
+> **Status:** GitHub, week view, and manual-entry code is locally tested. The first approved AWS deployment in `ap-southeast-2` rolled back after a Lambda concurrency quota error. Cleanup approval and a corrected retry are pending. The real end-to-end gate remains open. See [progress](docs/PROGRESS.md) for verified status.
 
 ## Planned MVP
 
