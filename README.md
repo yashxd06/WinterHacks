@@ -13,7 +13,7 @@ Instead of passively scrolling through strangers' updates on winter evenings, re
 - **Yesterday feed:** chronological activities from enabled sources.
 - **This week:** source-specific totals and daily activity, with clear metric definitions.
 - **Personal API:** authenticated, versioned endpoints returning normalized events and stats.
-- **Modular integrations:** GitHub first, LeetCode second, Strava if feasible, and manual entries for reading, movies, and other activities.
+- **Modular integrations:** GitHub, LeetCode, and manual entries for reading, movies, and other activities. Android Health Connect is the planned fitness source; it requires a companion Android app and explicit permissions before it can provide steps, calories, or distance.
 - **User control:** enable/disable sources and hide/show their activities.
 
 Later possibilities include Codeforces, additional fitness platforms, book/movie services, richer analytics, and multi-user accounts. These are **not** part of the initial build.
@@ -35,32 +35,34 @@ Later possibilities include Codeforces, additional fitness platforms, book/movie
 ```http
 GET  /api/v1/feed/yesterday             # deployed; authenticated browser path pending verification
 GET  /api/v1/stats/week                 # deployed; authenticated browser path pending verification
-GET  /api/v1/integrations
+GET  /api/v1/integrations               # source status and settings
 POST /api/v1/integrations/github/sync  # deployed; internal Lambda sync verified
 POST /api/v1/integrations/leetcode/sync # deployed; recent public accepted submissions only
-PATCH /api/v1/integrations/{source}
+PATCH /api/v1/integrations/{source}     # enabled/visible for GitHub, LeetCode, manual
 POST /api/v1/events                    # deployed; authenticated browser path pending verification
 ```
 
-The other endpoints are proposed. The live health endpoint returns `200`, while unauthenticated feed and week requests return `401`. Personal data routes require Cognito JWT authentication and an owner ID check in Lambda. LeetCode's public, unofficial GraphQL profile exposes a lifetime distinct-problems-solved total and a calendar of daily **submissions**. Daily submissions include accepted and other attempts; they are not daily distinct problems solved. Its recent accepted submission list currently returns empty for this profile despite calendar activity, so LIFELOG cannot show individual LeetCode submissions from that list.
+The live health endpoint returns `200`, while unauthenticated personal routes return `401`. Personal data routes require Cognito JWT authentication and an owner ID check in Lambda. LeetCode's public, unofficial GraphQL profile exposes a lifetime distinct-problems-solved total and a calendar of daily **submissions**. Daily submissions include accepted and other attempts; they are not daily distinct problems solved. Its recent accepted submission list currently returns empty for this profile despite calendar activity, so LIFELOG cannot show individual LeetCode submissions from that list.
+
+Source settings separate **enabled** (allows new syncs or manual entries) from **visible** (included in the views). Hiding a source keeps its stored history. Health Connect is shown as unavailable until an Android companion app is installed and granted the needed permissions.
 
 ## Development approach
 
 1. **Phase 1:** repo skeleton, event schema, GitHub adapter, AWS Lambda/API Gateway/DynamoDB, basic live feed.
-2. **Phase 2:** LeetCode, conditional Strava, manual activities, integration settings.
+2. **Phase 2:** LeetCode, manual activities, integration settings, and a conditional Health Connect Android path.
 3. **Phase 3:** correct yesterday and weekly aggregation, API explorer, edge-case tests.
 4. **Phase 4:** accessible UI polish, restrained GSAP/3D effects, deployment verification, documentation, demo and submission.
 
-The owner approved a temporary sequence change: continue locally tested work while AWS deployment is blocked, keep the Phase 1 cloud gate open, then deploy and verify through an approved path. Do not describe locally implemented routes as deployed.
+The Phase 1 real-GitHub-event frontend gate remains open; currently available GitHub activity is too old for Yesterday or This Week. Source settings are the current Phase 2 milestone.
 
 ## Architecture (target)
 
 ```text
-GitHub / LeetCode / Strava / Manual entries
+GitHub / LeetCode / Manual entries (Health Connect requires Android)
                    |
            Source adapters
                    |
-         Canonical LifeEvents
+       LifeEvents and source snapshots
                    |
               DynamoDB
                    |

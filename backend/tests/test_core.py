@@ -4,6 +4,7 @@ import pytest
 
 from lifelog.dates import week_window, yesterday_window
 from lifelog.github import GitHubError, fetch_public_events, normalize
+from lifelog.integrations import validate_patch
 from lifelog.leetcode import LeetCodeError, fetch_public_profile, normalize as normalize_leetcode
 from lifelog.manual import create_manual_event
 from lifelog.stats import week_stats
@@ -113,6 +114,7 @@ def test_manual_api_creates_owner_event(monkeypatch):
         def put_if_new(self, event):
             written.append(event)
             return True
+        def get_integration(self, owner_id, source): return {}
 
     class Resource:
         def Table(self, name):
@@ -168,6 +170,7 @@ def test_sync_route_enforces_cooldown(monkeypatch):
             return object()
 
     class Store:
+        def get_integration(self, owner_id, source): return {}
         def try_start_sync(self, owner_id, source, now_epoch):
             return False, 23
 
@@ -261,9 +264,11 @@ def test_leetcode_route_is_owner_only_and_failure_is_isolated(monkeypatch):
     class Resource:
         def Table(self, name): return object()
     class Store:
+        def get_integration(self, owner_id, source): return {}
         def try_start_sync(self, owner_id, source, now_epoch):
             assert source == "leetcode"
             return True, 0
+        def record_sync(self, owner_id, source, at, error=None): pass
     monkeypatch.setenv("OWNER_SUB", "owner")
     monkeypatch.setenv("EVENTS_TABLE", "test-table")
     monkeypatch.setenv("LEETCODE_USERNAME", "RitvikBinary")
@@ -286,6 +291,7 @@ def test_yesterday_summary_keeps_github_events_separate_from_leetcode_calendar(m
     class Resource:
         def Table(self, name): return object()
     class Store:
+        def get_integration(self, owner_id, source): return {}
         def list_between(self, owner_id, start, end):
             return [{"source": "github", "timestamp": "2026-12-17T12:00:00Z"},
                     {"source": "manual", "timestamp": "2026-12-17T13:00:00Z"}]
@@ -301,3 +307,65 @@ def test_yesterday_summary_keeps_github_events_separate_from_leetcode_calendar(m
     assert summary["githubPublicEvents"] == 1
     assert summary["leetcode"]["calendarSubmissions"] == 1
     assert summary["leetcode"]["totalSolved"] == 331
+
+
+@pytest.mark.parametrize("payload", [{}, {"visible": 1}, {"enabled": "false"}, {"other": True}, []])
+def test_integration_patch_rejects_invalid_settings(payload):
+    with pytest.raises(ValueError):
+        validate_patch(payload)
+
+
+def test_source_visibility_preserves_history_and_disabled_sync_is_blocked(monkeypatch):
+    import importlib
+    import json
+    api = importlib.import_module("lifelog.handler")
+    state = {"github": {}, "leetcode": {}, "manual": {}}
+    saved = [{"source": "github", "timestamp": "2026-12-17T12:00:00Z"}]
+    class Resource:
+        def Table(self, name): return object()
+    class Store:
+        def get_integration(self, owner_id, source): return state[source]
+        def update_integration(self, owner_id, source, changes):
+            state[source].update(changes)
+            return state[source]
+        def list_between(self, owner_id, start, end): return saved
+        def get_leetcode_snapshot(self, owner_id): return None
+        def try_start_sync(self, *args): pytest.fail("disabled source must not sync")
+    monkeypatch.setenv("OWNER_SUB", "owner")
+    monkeypatch.setenv("EVENTS_TABLE", "test-table")
+    monkeypatch.setattr(api.boto3, "resource", lambda service: Resource())
+    monkeypatch.setattr(api, "EventStore", lambda table: Store())
+    monkeypatch.setattr(api, "yesterday_window", lambda now, zone: ("2026-12-17", None, None))
+    request = {"routeKey": "PATCH /api/v1/integrations/{source}", "pathParameters": {"source": "github"},
+               "body": json.dumps({"visible": False, "enabled": False}),
+               "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "owner"}}}}}
+    assert api.handler(request, None)["statusCode"] == 200
+    request["routeKey"] = "POST /api/v1/integrations/github/sync"
+    assert api.handler(request, None)["statusCode"] == 409
+    request["routeKey"] = "GET /api/v1/feed/yesterday"
+    body = json.loads(api.handler(request, None)["body"])
+    assert body["events"] == []
+    assert body["summary"]["githubPublicEvents"] == 0
+    assert len(saved) == 1
+    state["github"]["visible"] = True
+    assert len(json.loads(api.handler(request, None)["body"])["events"]) == 1
+
+
+def test_integrations_endpoint_marks_health_connect_unavailable(monkeypatch):
+    import importlib
+    import json
+    api = importlib.import_module("lifelog.handler")
+    class Resource:
+        def Table(self, name): return object()
+    class Store:
+        def get_integration(self, owner_id, source): return {"lastSuccessAt": "2026-12-18T12:00:00Z"} if source == "github" else {}
+    monkeypatch.setenv("OWNER_SUB", "owner")
+    monkeypatch.setenv("EVENTS_TABLE", "test-table")
+    monkeypatch.setattr(api.boto3, "resource", lambda service: Resource())
+    monkeypatch.setattr(api, "EventStore", lambda table: Store())
+    request = {"routeKey": "GET /api/v1/integrations", "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "owner"}}}}}
+    result = json.loads(api.handler(request, None)["body"])["integrations"]
+    assert [item["source"] for item in result] == ["github", "leetcode", "manual", "health_connect"]
+    assert result[0]["lastSyncAt"] == "2026-12-18T12:00:00Z"
+    assert result[-1]["connected"] is False
+    assert result[-1]["enabled"] is False

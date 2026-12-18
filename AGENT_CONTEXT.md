@@ -16,9 +16,9 @@ LIFELOG is a **personal-first data API and reflection app** for AWS Winter Hacks
 - **Core views:** (1) **Yesterday's activity feed** and (2) **current week's aggregate activity**. No infinite feed, monthly/yearly analytics, or AI coaching in MVP.
 - **API is the product; UI demonstrates it.** A separate client should be able to consume the API with appropriate authentication.
 - **Optional sources:** users can enable/disable integrations and feed visibility; not everyone uses every service. Distinguish connected, sync-enabled, and visible-in-feed states. Disabling visibility must not silently delete history.
-- **Source priorities:** GitHub first; LeetCode second; Strava if access permits; manual reading/movie/custom activity logging as the reliable fallback. Codeforces, Apple Health, Health Connect, other wearables, Goodreads/Letterboxd integrations are future work.
+- **Source priorities:** GitHub first; LeetCode second; manual reading/movie/custom activity logging as the reliable fallback. Android Health Connect replaces the earlier Strava plan for steps, calories, and distance, subject to a working Android companion app. Codeforces, Apple Health, other wearables, Goodreads/Letterboxd integrations are future work.
 - **LeetCode over Codeforces.** Public GraphQL access is unofficial/unstable: isolate it behind an adapter, use only permitted public information, handle errors gracefully, never assume full submission history or streak data is accessible.
-- **Fitness:** Strava is the preferred initial API. Apple HealthKit and Android Health Connect generally require native app integration, so do not promise direct browser access.
+- **Fitness:** Use Android Health Connect only through an Android app with user-granted read permissions. The React website and Lambda cannot directly read the phone's Health Connect store. Do not promise health data until the Android client and authenticated upload path are tested.
 - **Visual style:** polished, modern, winter-night aesthetic; React + TypeScript + Tailwind; GSAP for meaningful animations; optional Three.js/React Three Fiber for a lightweight data-driven constellation or ambient effect. Do not build the full 3D experience before the end-to-end product works. Anime.js is optional and likely redundant with GSAP.
 - **Development:** AI-assisted/vibe-coded in small reviewable increments. Log AI tools used; understand, test, and commit generated changes.
 - **Event:** AWS Winter Hacks 2026, project work started during hackathon, new public GitHub repository already created. Check current official rules/deadline before relying on specifics; do not fabricate compliance or verification status.
@@ -48,14 +48,14 @@ LIFELOG is a **personal-first data API and reflection app** for AWS Winter Hacks
 ### Next, in order
 
 - LeetCode public-profile/activity adapter with fallback for unavailable fields.
-- Strava OAuth and activity adapter **only if developer access and authorization are available**; protect tokens.
+- Health Connect daily steps, calories, and distance **only after** confirming an Android test device, app installation, permissions, and an authenticated upload path. Keep metric units and provenance explicit.
 - Manual activity CRUD for reading/movies/custom activities.
 - Integration enable/disable and feed visibility settings.
 - API explorer, scheduled sync, daily recap, refined UI, GSAP/3D polish.
 
 ### Explicitly out of scope for hackathon MVP
 
-- Multi-user onboarding, native health integrations, social network, AI agent/coach, infinite scrolling, full media-platform sync, elaborate recommendation engine, or unbounded data backfills.
+- Multi-user onboarding, native health sources beyond the conditional Health Connect companion, social network, AI agent/coach, infinite scrolling, full media-platform sync, elaborate recommendation engine, or unbounded data backfills.
 
 ## 5. Proposed stack
 
@@ -73,7 +73,7 @@ LIFELOG is a **personal-first data API and reflection app** for AWS Winter Hacks
 - Keep provider secrets server-side, use least-privilege IAM, encrypt sensitive credentials, and provide a disconnect/delete path where feasible.
 - Do not use root AWS credentials for development. Set budgets/alerts (alerts do not enforce spending caps).
 - Use safe, limited API polling and retries with backoff. Respect provider rate limits and terms.
-- Do not store Strava GPS tracks or sensitive health details unless needed and explicitly chosen.
+- For Health Connect, request only steps, distance, and calorie read permissions the user enables. Store daily aggregates, not GPS tracks or raw sensitive records, and provide a disconnect/delete path.
 - Restrict CORS to intended frontend origins; validate input and enforce API authorization server-side.
 
 ## 6. Canonical data contract
@@ -84,7 +84,7 @@ Illustrative TypeScript representation (backend may use Python equivalents):
 type LifeEvent = {
   id: string;               // stable: source + sourceAccount + sourceEventId
   ownerId: string;          // fixed owner now; supports future multi-user isolation
-  source: 'github' | 'leetcode' | 'strava' | 'manual';
+  source: 'github' | 'leetcode' | 'health_connect' | 'manual';
   category: 'development' | 'coding' | 'fitness' | 'reading' | 'entertainment' | 'other';
   type: string;
   title: string;
@@ -96,7 +96,7 @@ type LifeEvent = {
 
 Suggested DynamoDB design: partition key `PK = OWNER#<ownerId>` and sort key `SK = EVENT#<ISO-UTC-timestamp>#<eventId>` for chronological range queries; ensure stable deduplication via a separate unique-key record or conditional write strategy. Document the chosen approach and avoid duplicating events on repeated sync. Store integration state separately. Compute yesterday and week boundaries in user timezone, convert boundaries to UTC for queries; don't assume `yesterday = last 24 hours`. Use Monday as week start unless settings specify otherwise.
 
-**Metric semantics:** Define each statistic precisely (e.g. accepted LeetCode submissions vs distinct problems solved; GitHub commits vs push events; Strava moving time vs elapsed time). Never mix unlike units or double-count across syncs.
+**Metric semantics:** Define each statistic precisely (e.g. LeetCode calendar submissions vs distinct problems solved; GitHub commits vs push events; Health Connect steps vs distance vs active or total calories). Never mix unlike units or double-count across syncs.
 
 ## 7. Initial API contract (proposed)
 
@@ -125,7 +125,7 @@ Keep endpoints and response schemas versioned, documented, and tested. Add a rea
 ### Phase 2: Additional sources + manual entry
 
 1. Add LeetCode adapter and graceful unavailable-data behavior.
-2. Add Strava only after confirming developer account, OAuth, and token handling; otherwise prioritize manual activity entry.
+2. Evaluate a small Health Connect Android companion only after confirming the test device, permissions, and secure upload path; keep manual activity entry as the reliable fallback.
 3. Add source configuration/visibility, idempotent sync, sync timestamps and failure isolation.
 
 **Gate:** at least two reliable sources (GitHub + LeetCode or manual) produce correct unified events; broken sources do not break feed.
@@ -186,7 +186,7 @@ A judge can open a deployed LIFELOG app, see **real yesterday activity** and **t
 ## 11. Open questions (do not silently decide)
 
 - Which GitHub and LeetCode profiles can be used for live testing?
-- Does the owner have a Strava account and developer access?
+- Which Android device/version is available for Health Connect testing, and can the owner install a companion APK?
 - Which auth approach will secure the single-owner API and app?
 - Which exact GitHub and LeetCode metrics are reliably obtainable?
 - Which AWS account/region will be used, and are billing alerts configured?

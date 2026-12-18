@@ -86,6 +86,7 @@ Resources:
         AllowMethods:
           - GET
           - POST
+          - PATCH
         AllowHeaders:
           - Authorization
           - Content-Type
@@ -124,6 +125,18 @@ Resources:
                 - dynamodb:UpdateItem
               Resource: !GetAtt EventsTable.Arn
       Events:
+        Integrations:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /api/v1/integrations
+            Method: GET
+        UpdateIntegration:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /api/v1/integrations/{source}
+            Method: PATCH
         Yesterday:
           Type: HttpApi
           Properties:

@@ -37,6 +37,30 @@ class EventStore:
                 return False, max(1, int(item.get("nextAllowed", now_epoch + 1)) - now_epoch)
             raise
 
+    def get_integration(self, owner_id: str, source: str) -> dict:
+        return self.table.get_item(Key={"PK": f"OWNER#{owner_id}", "SK": f"INTEGRATION#{source}"}).get("Item", {})
+
+    def update_integration(self, owner_id: str, source: str, values: dict[str, bool]) -> dict:
+        names = {f"#{key}": key for key in values}
+        attributes = {f":{key}": value for key, value in values.items()}
+        expression = "SET " + ", ".join(f"#{key} = :{key}" for key in values)
+        result = self.table.update_item(
+            Key={"PK": f"OWNER#{owner_id}", "SK": f"INTEGRATION#{source}"},
+            UpdateExpression=expression, ExpressionAttributeNames=names,
+            ExpressionAttributeValues=attributes, ReturnValues="ALL_NEW",
+        )
+        return result["Attributes"]
+
+    def record_sync(self, owner_id: str, source: str, at: str, error: str | None = None) -> None:
+        update = "SET lastAttemptAt = :at, lastError = :error"
+        if error is None:
+            update += ", lastSuccessAt = :at"
+        self.table.update_item(
+            Key={"PK": f"OWNER#{owner_id}", "SK": f"INTEGRATION#{source}"},
+            UpdateExpression=update,
+            ExpressionAttributeValues={":at": at, ":error": error},
+        )
+
     def save_leetcode_snapshot(self, owner_id: str, total_solved: int, daily_submissions: dict[str, int], synced_at: str) -> None:
         self.table.put_item(Item={"PK": f"OWNER#{owner_id}", "SK": "SNAPSHOT#leetcode",
                                   "totalSolved": total_solved, "dailySubmissions": daily_submissions,

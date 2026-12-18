@@ -6,12 +6,14 @@ import { auth } from './auth'
 type LifeEvent = { id: string; title: string; timestamp: string; type: string; source: string }
 type Feed = { date: string; timezone: string; events: LifeEvent[]; summary: { githubPublicEvents: number; leetcode: null | { calendarSubmissions: number; totalSolved: number; syncedAt: string } } }
 type WeekStats = { weekStart: string; timezone: string; through: string; eventCount: number; eventsBySource: Record<string, number>; eventsByCategory: Record<string, number>; eventsByDay: Record<string, number>; partial: boolean; limit: number }
+type Integration = { source: string; connected: boolean; enabled: boolean; visible: boolean; status?: string; lastSyncAt: string | null; lastAttemptAt: string | null; lastError: string | null }
 const apiBase = import.meta.env.VITE_API_BASE_URL as string
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [feed, setFeed] = useState<Feed | null>(null)
   const [week, setWeek] = useState<WeekStats | null>(null)
+  const [integrations, setIntegrations] = useState<Integration[]>([])
   const [view, setView] = useState<'yesterday' | 'week'>('yesterday')
   const [error, setError] = useState('')
   const [syncNotice, setSyncNotice] = useState('')
@@ -28,15 +30,18 @@ export default function App() {
     setBusy(true); setError('')
     try {
       const headers = { Authorization: `Bearer ${current.access_token}` }
-      const [feedResponse, weekResponse] = await Promise.all([
+      const [feedResponse, weekResponse, integrationsResponse] = await Promise.all([
         fetch(`${apiBase}/api/v1/feed/yesterday`, { headers }),
         fetch(`${apiBase}/api/v1/stats/week`, { headers }),
+        fetch(`${apiBase}/api/v1/integrations`, { headers }),
       ])
       const failures: string[] = []
       if (feedResponse.ok) setFeed(await feedResponse.json() as Feed)
       else failures.push(`Yesterday request failed (${feedResponse.status})`)
       if (weekResponse.ok) setWeek(await weekResponse.json() as WeekStats)
       else failures.push(`Week request failed (${weekResponse.status})`)
+      if (integrationsResponse.ok) setIntegrations((await integrationsResponse.json() as { integrations: Integration[] }).integrations)
+      else failures.push(`Settings request failed (${integrationsResponse.status})`)
       if (failures.length) setError(failures.join('; '))
     } catch (reason) { setError(String(reason)) }
     finally { setBusy(false) }
@@ -90,6 +95,19 @@ export default function App() {
     finally { setBusy(false) }
   }
 
+  async function updateIntegration(source: string, change: { enabled?: boolean; visible?: boolean }) {
+    if (!user) return
+    setBusy(true); setError('')
+    try {
+      const response = await fetch(`${apiBase}/api/v1/integrations/${source}`, {
+        method: 'PATCH', headers: { Authorization: `Bearer ${user.access_token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(change),
+      })
+      if (!response.ok) throw new Error(`Could not update ${source} settings (${response.status})`)
+      await load(user)
+    } catch (reason) { setError(String(reason)); setBusy(false) }
+  }
+
   async function sync() {
     if (!user) return
     setBusy(true); setError(''); setSyncNotice('')
@@ -117,6 +135,7 @@ export default function App() {
     setUser(null)
     setFeed(null)
     setWeek(null)
+    setIntegrations([])
     setSyncNotice('')
     setSyncRetryAt(0)
     setSyncWaitSeconds(0)
@@ -148,20 +167,23 @@ export default function App() {
   return <main className="mx-auto max-w-2xl px-6 py-12">
     <header className="mb-12"><p className="text-sm uppercase tracking-widest text-sky-300">LIFELOG</p><h1 className="mt-3 text-4xl font-semibold">Yesterday, in your own words.</h1><p className="mt-3 text-slate-300">A finite look at GitHub, LeetCode, and manually logged activity.</p></header>
     {!user ? <><button onClick={() => void auth.signinRedirect()} className="button">Sign in</button>{error && <p role="alert" className="mt-5 text-rose-300">{error}</p>}</> : <>
-      <div className="mb-2 flex flex-wrap items-center gap-3"><button onClick={() => void sync()} disabled={busy || syncWaitSeconds > 0} className="button">{syncWaitSeconds > 0 ? `GitHub in ${syncWaitSeconds}s` : 'Sync GitHub'}</button><button onClick={() => void syncLeetCode()} disabled={busy || leetcodeWaitSeconds > 0} className="button">{leetcodeWaitSeconds > 0 ? `LeetCode in ${leetcodeWaitSeconds}s` : 'Sync LeetCode'}</button><button onClick={() => void signOut()} className="text-sm text-slate-300 underline">Sign out</button></div>
+      <div className="mb-2 flex flex-wrap items-center gap-3"><button onClick={() => void sync()} disabled={busy || syncWaitSeconds > 0 || integrations.find(item => item.source === 'github')?.enabled === false} className="button">{syncWaitSeconds > 0 ? `GitHub in ${syncWaitSeconds}s` : 'Sync GitHub'}</button><button onClick={() => void syncLeetCode()} disabled={busy || leetcodeWaitSeconds > 0 || integrations.find(item => item.source === 'leetcode')?.enabled === false} className="button">{leetcodeWaitSeconds > 0 ? `LeetCode in ${leetcodeWaitSeconds}s` : 'Sync LeetCode'}</button><button onClick={() => void signOut()} className="text-sm text-slate-300 underline">Sign out</button></div>
       {syncNotice && <p role="status" className="mb-6 text-sm text-slate-300">{syncNotice}</p>}
+      <section className="mb-8 rounded-xl border border-slate-700 p-5"><h2 className="mb-3 text-lg font-medium">Sources</h2><p className="mb-4 text-sm text-slate-400">Hiding a source removes it from views without deleting saved activity.</p><ul className="space-y-4">{integrations.map(item => <li key={item.source}><p className="font-medium capitalize">{item.source.replace('_', ' ')}</p>{item.status === 'requires_android_app' ? <p className="text-sm text-slate-400">Requires an Android companion app; not connected yet.</p> : <><div className="mt-1 flex gap-5 text-sm"><label><input type="checkbox" checked={item.enabled} disabled={busy} onChange={event => void updateIntegration(item.source, { enabled: event.target.checked })} className="mr-2" />Enabled</label><label><input type="checkbox" checked={item.visible} disabled={busy} onChange={event => void updateIntegration(item.source, { visible: event.target.checked })} className="mr-2" />Show in views</label></div>{item.lastSyncAt && <p className="mt-1 text-xs text-slate-400">Last synced: {new Date(item.lastSyncAt).toLocaleString()}</p>}{item.lastError && <p className="mt-1 text-xs text-amber-300">Last sync error: {item.lastError}</p>}</>}</li>)}</ul></section>
       <form onSubmit={event => void addManual(event)} className="mb-10 space-y-3 rounded-xl border border-slate-700 p-5">
         <h2 className="text-lg font-medium">Log an activity</h2>
+        <fieldset disabled={busy || integrations.find(item => item.source === 'manual')?.enabled === false} className="space-y-3">
         <label className="block text-sm">Title<input required maxLength={120} value={manualTitle} onChange={event => setManualTitle(event.target.value)} className="mt-1 block w-full rounded bg-slate-800 p-2" /></label>
         <label className="block text-sm">Category<select value={manualCategory} onChange={event => setManualCategory(event.target.value)} className="mt-1 block w-full rounded bg-slate-800 p-2"><option value="reading">Reading</option><option value="entertainment">Movie or entertainment</option><option value="other">Other</option></select></label>
         <label className="block text-sm">When (your device's local time)<input required type="datetime-local" value={manualTime} onChange={event => setManualTime(event.target.value)} className="mt-1 block w-full rounded bg-slate-800 p-2" /></label>
         <button disabled={busy} className="button">Add activity</button>
+        </fieldset>
       </form>
       {busy && <p role="status">Loading…</p>}
       {error && <p role="alert" className="mb-6 text-rose-300">{error}</p>}
       <nav aria-label="Activity views" className="mb-6 flex gap-4"><button className={view === 'yesterday' ? 'font-semibold text-sky-300' : 'text-slate-300'} onClick={() => setView('yesterday')}>Yesterday</button><button className={view === 'week' ? 'font-semibold text-sky-300' : 'text-slate-300'} onClick={() => setView('week')}>This week</button></nav>
       {view === 'yesterday' && feed && <section><h2 className="text-2xl font-medium">{feed.date}</h2><p className="mb-3 text-sm text-slate-400">{feed.timezone} · GitHub events and manual activity</p>
-        <div className="mb-6 rounded-xl border border-slate-700 p-5"><p>GitHub: {feed.summary.githubPublicEvents} public events</p><p>LeetCode: {feed.summary.leetcode ? `${feed.summary.leetcode.calendarSubmissions} calendar submissions` : 'sync to see submissions'}</p>{feed.summary.leetcode && <p>LeetCode total: {feed.summary.leetcode.totalSolved} distinct problems solved</p>}<p className="mt-2 text-xs text-slate-400">LeetCode daily counts use its calendar date and include all submissions, not only accepted ones.</p></div>
+        <div className="mb-6 rounded-xl border border-slate-700 p-5"><p>GitHub: {feed.summary.githubPublicEvents} public events</p><p>LeetCode: {integrations.find(item => item.source === 'leetcode')?.visible === false ? 'hidden' : feed.summary.leetcode ? `${feed.summary.leetcode.calendarSubmissions} calendar submissions` : 'sync to see submissions'}</p>{feed.summary.leetcode && <p>LeetCode total: {feed.summary.leetcode.totalSolved} distinct problems solved</p>}<p className="mt-2 text-xs text-slate-400">LeetCode daily counts use its calendar date and include all submissions, not only accepted ones.</p></div>
         {feed.events.length === 0 ? <p className="rounded-xl border border-slate-700 p-6">No individual events are available for yesterday. LeetCode calendar counts appear above; GitHub public activity can appear with a delay.</p> :
           <ol className="space-y-3">{feed.events.map(item => <li key={item.id} className="rounded-xl border border-slate-700 bg-slate-900 p-5"><p className="font-medium">{item.title}</p><p className="mt-2 text-sm text-slate-400">{new Date(item.timestamp).toLocaleTimeString('en-IN', { timeZone: feed.timezone, hour: '2-digit', minute: '2-digit' })} · {item.source} · {item.type}</p></li>)}</ol>}
       </section>}

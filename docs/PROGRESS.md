@@ -1,6 +1,6 @@
 # LIFELOG progress
 
-Updated: 2026-12-18
+Updated: 2026-12-19
 
 ## Verified locally
 
@@ -12,6 +12,8 @@ Updated: 2026-12-18
 - Phase 2 LeetCode adapter, authenticated sync route, and separate frontend control are implemented locally. A real public request confirmed `RitvikBinary` exists and currently returns zero recent accepted submissions without API errors. The adapter does not infer full history or streaks.
 - Phase 1 local verification: 17 backend tests, frontend production build, SAM lint, and SAM build passed on 2026-12-18. Phase 2 verification is recorded below.
 - Phase 2 local verification: 21 backend tests, frontend production build, SAM lint, and SAM build passed on 2026-12-18.
+- Phase 2 source settings API and UI are implemented locally: owner-scoped enabled/visible flags, source status, hidden-history preservation, disabled-sync checks, and an explicit unconnected Health Connect state. The owner replaced Strava with Health Connect; an Android companion and data upload are not implemented.
+- Source settings local gate: 30 backend tests, frontend production build, and SAM lint passed on 2026-12-19. AWS deployment waits for a refreshed `aws login` session.
 
 ## Verified on AWS
 
@@ -29,6 +31,7 @@ Updated: 2026-12-18
 ## Pending verification
 
 - Verify the corrected LeetCode counts in an authenticated browser session. Manual activity creation through the hosted frontend remains unverified. Browser automation was unavailable on this Windows session.
+- Deploy and verify source settings before calling them live. Confirm the available Android device and whether a companion APK can be installed before attempting Health Connect integration.
 - No current GitHub event exists for yesterday or this week. Do not fabricate one to satisfy the demo; use a real later event or clearly labeled manual activity to demonstrate the views.
 - Only then close the Phase 1 gate and describe the application as live.
 

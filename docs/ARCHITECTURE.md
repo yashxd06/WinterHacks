@@ -30,3 +30,9 @@ The first stack deployment is intentionally not usable for personal data until t
 Read-only preflight on 2026-12-18: CloudFormation template validation passed in `ap-southeast-2`; the `lifelog-phase1` stack was absent; service list calls succeeded; and IAM simulation reported the planned create actions as allowed. These results do not substitute for a deployment test.
 
 The exact resource inventory, parameters, sequence, and cost categories are in [DEPLOYMENT_PLAN.md](DEPLOYMENT_PLAN.md).
+
+## Source settings and Health Connect direction
+
+Each owner has an `INTEGRATION#<source>` item in the existing DynamoDB table. `enabled` blocks new syncs or manual input, while `visible` filters Yesterday and This Week. Hiding data does not delete the event or LeetCode snapshot. Status stores last attempt, last successful sync, and a generic error code. GitHub and LeetCode are configured public profiles; Health Connect is reported as unconnected until a real Android client exists.
+
+The owner selected Android Health Connect instead of Strava. [Android's setup guide](https://developer.android.com/health-and-fitness/health-connect/get-started) requires an Android app and user-granted read permissions; a hosted React page cannot read Health Connect directly. A future small companion would aggregate granted steps, distance, and a clearly named calorie measure on device and upload daily totals through the authenticated personal API. No raw location tracks or health records are planned. This companion and its upload route are not implemented yet.
