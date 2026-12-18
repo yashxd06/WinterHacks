@@ -1,6 +1,6 @@
 # Phase 1 deployment plan
 
-Status: first approved attempt rolled back; cleanup and corrected retry pending. Active region: `ap-southeast-2`; profile: `hackathon-project`.
+Status: corrected stack and Amplify app deployed; signed-in end-to-end verification pending. Active region: `ap-southeast-2`; profile: `hackathon-project`.
 
 ## Preconditions
 
@@ -56,4 +56,8 @@ No AWS resource creation is authorized by this document alone.
 
 ## First deployment attempt (2026-12-18)
 
-The owner approved the listed resources and SAM began deployment. The managed artifact bucket was created. The app stack failed because the account could not reserve two Lambda concurrent executions while retaining the required minimum of ten unreserved. A read-only Lambda account settings call confirmed an account concurrency limit of ten, all unreserved. CloudFormation rolled back to `ROLLBACK_COMPLETE`; its Cognito and IAM resources were deleted. Its DynamoDB table was retained by policy and has zero items according to a consistent count scan. The local template now omits reserved concurrency. A retry requires explicit approval to delete the failed stack record and the empty retained table before creating a fresh stack; do not leave a duplicate table.
+The owner approved the listed resources and SAM began deployment. The managed artifact bucket was created. The app stack failed because the account could not reserve two Lambda concurrent executions while retaining the required minimum of ten unreserved. A read-only Lambda account settings call confirmed an account concurrency limit of ten, all unreserved. CloudFormation rolled back to `ROLLBACK_COMPLETE`; its Cognito and IAM resources were deleted. Its DynamoDB table was retained by policy and had zero items according to a consistent count scan. The owner explicitly approved deletion of the failed stack and empty table. The local template now omits reserved concurrency, and the corrected retry reached `CREATE_COMPLETE`.
+
+## Verified deployment status
+
+The approved Amplify app and `main` branch were created and manually deployed. The stack's CORS and Cognito callback were updated to the actual branch URL. The owner Cognito `sub` was verified in the pool and applied to Lambda without committing it to Git. The hosted page and health route return `200`; unauthenticated personal routes return `401`. A real GitHub event was stored through the deployed Lambda, and a repeat sync inserted zero duplicates. Authenticated browser verification remains pending.

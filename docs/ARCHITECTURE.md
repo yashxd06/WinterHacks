@@ -12,7 +12,7 @@ The DynamoDB partition is `OWNER#<sub>`. Event sort keys are `EVENT#<UTC timesta
 - The adapter reads at most 100 recent public events per sync. GitHub's public event feed can be delayed or omit older activity. Private contributions are not included.
 - Unknown GitHub event types remain labeled by their source type. Invalid records are skipped and counted in the sync response.
 - Manual creation accepts a short title, UTC timestamp, and `reading`, `entertainment`, or `other` category. The API creates an owner-scoped stable ID. Update and delete are pending.
-- Yesterday's feed and current-week event counts are implemented locally. Neither route has been verified on AWS. Weekly counts are event counts by source/category/day, not commit counts. A response marked `partial` stops after 1,000 events.
+- Yesterday's feed and current-week event counts are deployed. The handlers were tested through internal Lambda invocation; authenticated API Gateway calls and the signed-in frontend remain to be verified. Weekly counts are event counts by source/category/day, not commit counts. A response marked `partial` stops after 1,000 events.
 
 ## Deployment sequence
 

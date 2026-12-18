@@ -6,7 +6,7 @@ LIFELOG is a personal-first data API and reflection app built for **AWS Winter H
 
 Instead of passively scrolling through strangers' updates on winter evenings, revisit your own progress. This is the product's motivation, not a claim of clinically proven behavior change.
 
-> **Status:** GitHub, week view, and manual-entry code is locally tested. The first approved AWS deployment in `ap-southeast-2` rolled back after a Lambda concurrency quota error. Cleanup approval and a corrected retry are pending. The real end-to-end gate remains open. See [progress](docs/PROGRESS.md) for verified status.
+> **Status:** The API stack and [hosted app](https://main.d17pglftx3zvyo.amplifyapp.com/) are deployed in `ap-southeast-2`. Health, authentication rejection, CORS, and a real GitHub sync through Lambda and DynamoDB are verified. Signed-in browser verification is still pending, so the full Phase 1 gate remains open. See [progress](docs/PROGRESS.md).
 
 ## Planned MVP
 
@@ -33,15 +33,15 @@ Later possibilities include Codeforces, additional fitness platforms, book/movie
 ## API status
 
 ```http
-GET  /api/v1/feed/yesterday             # implemented locally; not deployed
-GET  /api/v1/stats/week                 # implemented locally; not deployed
+GET  /api/v1/feed/yesterday             # deployed; authenticated browser path pending verification
+GET  /api/v1/stats/week                 # deployed; authenticated browser path pending verification
 GET  /api/v1/integrations
-POST /api/v1/integrations/github/sync  # implemented locally; not deployed
+POST /api/v1/integrations/github/sync  # deployed; internal Lambda sync verified
 PATCH /api/v1/integrations/{source}
-POST /api/v1/events                    # manual creation implemented locally; not deployed
+POST /api/v1/events                    # deployed; authenticated browser path pending verification
 ```
 
-The other endpoints are proposed. No endpoint is verified live. Personal data routes in the SAM template require Cognito JWT authentication and an owner ID check in Lambda.
+The other endpoints are proposed. The live health endpoint returns `200`, while unauthenticated feed and week requests return `401`. Personal data routes require Cognito JWT authentication and an owner ID check in Lambda. Authenticated calls through API Gateway still need verification.
 
 ## Development approach
 
@@ -87,7 +87,7 @@ Phase 1 local tests: `python -m pytest backend/tests -c backend/pytest.ini`.
 
 Frontend setup: copy `.env.example` to `frontend/.env.local`, fill in the deployed API and Cognito values, then run `npm install` and `npm run dev` from `frontend/`.
 
-See [deployment plan](docs/DEPLOYMENT_PLAN.md), [architecture](docs/ARCHITECTURE.md), and [progress](docs/PROGRESS.md). No AWS deployment is verified yet.
+See [deployment plan](docs/DEPLOYMENT_PLAN.md), [architecture](docs/ARCHITECTURE.md), and [progress](docs/PROGRESS.md) for the current verification status.
 
 Before cloud deployment, configure AWS billing alerts, least-privilege permissions, secure authentication, and server-side token storage. Never commit `.env`, API keys, OAuth tokens, or personal health data.
 

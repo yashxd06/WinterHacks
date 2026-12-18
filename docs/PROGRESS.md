@@ -9,23 +9,27 @@ Updated: 2026-12-18
 - Canonical event normalization, UTC timestamps, timezone-aware Yesterday and Monday-to-current-time windows, and idempotent write logic are implemented.
 - Yesterday and current-week API routes, SAM template, and basic React views are implemented locally.
 - Manual activity creation is implemented locally in the API and React form. Update and delete are pending.
-- Latest local verification: 16 backend tests, frontend production build, SAM lint, and SAM build passed on 2026-12-18. These routes have not been tested against a deployed API.
+- Latest local verification: 16 backend tests, frontend production build, SAM lint, and SAM build passed on 2026-12-18.
+
+## Verified on AWS
+
+- A $20 monthly Budget with 50%, 80%, and 100% notifications was confirmed before deployment.
+- The corrected `lifelog-phase1` CloudFormation stack reached `CREATE_COMPLETE` in `ap-southeast-2`; Cognito uses Lite, the HTTP API has a JWT authorizer, and logs retain seven days.
+- The [Amplify app](https://main.d17pglftx3zvyo.amplifyapp.com/) returned `200` after a successful manual static deployment. API CORS preflight accepted that exact origin.
+- `GET /api/v1/health` returned `200`; unauthenticated Yesterday and week requests returned `401`.
+- An internal Lambda sync fetched and stored one real public GitHub event. After the cooldown, a repeat sync inserted zero duplicates. The event is dated 2026-08-07, so the current Yesterday and week handlers accurately return zero events.
 
 ## Pending verification
 
-- AWS profile `hackathon-project` authenticated through STS in the owner's account; AWS CLI and SAM CLI are installed outside this PowerShell session's PATH.
-- `us-east-1` was blocked by an organization SCP. The owner selected `ap-southeast-2`; read-only CloudFormation validation and service checks passed there. The first approved SAM attempt in that region failed on Lambda reserved concurrency and rolled back. The empty DynamoDB table was retained; the SAM artifact bucket remains. See [deployment plan](DEPLOYMENT_PLAN.md).
-- AWS billing alert: no Budget existed at the last read-only check; owner said they will configure one in the console. Least-privilege Lambda role is defined in the template; deployment uses the owner's approved SSO profile.
-- The SSO token expired during an additional permission simulation. Refresh `hackathon-project` before any further AWS check or deployment.
-- Obtain owner approval to remove the failed stack record and empty retained table, then retry Cognito, API Gateway, Lambda, DynamoDB, and Amplify in `ap-southeast-2` with the corrected template.
-- Verify sign-in, unauthorized rejection, real GitHub sync, DynamoDB persistence, authenticated Yesterday and week API responses, and the hosted frontend.
+- Verify Cognito sign-in and authenticated Yesterday, week, sync, and manual-create calls through API Gateway from the hosted frontend. Browser automation was unavailable on this Windows session; the owner is checking the signed-in flow directly.
+- No current GitHub event exists for yesterday or this week. Do not fabricate one to satisfy the demo; use a real later event or clearly labeled manual activity to demonstrate the views.
 - Only then close the Phase 1 gate and describe the application as live.
 
 ## Temporary work order
 
-1. Finish and test local week view and API correctness.
-2. Continue small local source milestones. Manual creation is implemented; update/delete and LeetCode remain pending.
-3. After owner approval for resource creation, complete the open Phase 1 deployment gate in `ap-southeast-2` and record evidence.
-4. Continue remaining source, product, and submission work in the four-phase plan.
+1. Finish signed-in verification and record any browser errors.
+2. Close the Phase 1 gate only after authenticated data reaches the hosted frontend.
+3. Continue small source milestones. Manual update/delete and LeetCode remain pending.
+4. Continue product and submission work in the four-phase plan.
 
-The first AWS deployment failed and rolled back. No hosted frontend or live API has been verified.
+The API and frontend are deployed. The full signed-in Phase 1 gate remains open.

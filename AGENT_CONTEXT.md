@@ -160,6 +160,10 @@ The owner's approved profile is `hackathon-project` in `us-east-1`. STS identity
 
 The owner selected `ap-southeast-2` as the deployment region after verifying CloudFormation access there. Read-only checks confirmed that CloudFormation accepts the current template, that the `lifelog-phase1` stack does not exist, and that list operations for the planned services succeed. IAM simulation reports the planned create actions as allowed, but it does not prove a live deployment will succeed. **Ask the owner for approval before creating any AWS resource.** Do not modify organization service control policies. The `us-east-1` note above records the earlier blocked attempt and is not the active deployment region.
 
+### Current AWS deployment status (2026-12-18)
+
+The owner approved the resources in `docs/DEPLOYMENT_PLAN.md`. The first stack attempt rolled back on the account's Lambda reserved-concurrency quota; the owner explicitly approved cleanup of the failed stack and its empty retained table. The corrected stack, Cognito Lite pool, authenticated HTTP API, DynamoDB table, and Amplify Hosting app are now deployed in `ap-southeast-2`. Health returns `200`, unauthenticated personal routes return `401`, and CORS accepts the exact hosted origin. An internal Lambda invocation fetched one real public GitHub event and stored it; a repeat sync inserted zero duplicates. That event is from August 2026, so current Yesterday and This week views correctly have no GitHub events. Signed-in browser verification through API Gateway remains pending; do not mark the Phase 1 gate complete until that succeeds. The historical preflight statements above describe their original dates, not the current resource state.
+
 ## 9. Instructions to coding agents
 
 1. Read this document and inspect repository state before proposing changes.
