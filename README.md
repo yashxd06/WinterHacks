@@ -90,7 +90,7 @@ Phase 1 local tests: `python -m pytest backend/tests -c backend/pytest.ini`.
 
 Frontend setup: copy `.env.example` to `frontend/.env.local`, fill in the deployed API and Cognito values, then run `npm install` and `npm run dev` from `frontend/`.
 
-See [deployment plan](docs/DEPLOYMENT_PLAN.md), [architecture](docs/ARCHITECTURE.md), and [progress](docs/PROGRESS.md) for the current verification status.
+See the [deployment plan](docs/DEPLOYMENT_PLAN.md), [architecture](docs/ARCHITECTURE.md), [Health Connect companion plan](docs/HEALTH_CONNECT_PLAN.md), and [progress](docs/PROGRESS.md) for the current verification status.
 
 Before cloud deployment, configure AWS billing alerts, least-privilege permissions, secure authentication, and server-side token storage. Never commit `.env`, API keys, OAuth tokens, or personal health data.
 

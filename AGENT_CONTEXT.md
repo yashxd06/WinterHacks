@@ -166,7 +166,7 @@ The owner approved the resources in `docs/DEPLOYMENT_PLAN.md`. The first stack a
 
 ### Phase 2 update (2026-12-19)
 
-The owner confirmed GitHub and LeetCode syncs in the signed-in app. LeetCode calendar submissions and lifetime distinct solves are now separate metrics. Source settings routes and UI are deployed; Health Connect is explicitly unconnected. The owner selected a Samsung S25 and can install an APK for a future Android companion. Do not claim Health Connect data is available until that client, permissions, upload, and real device data have been verified. The earlier AWS and browser notes above are historical status records; see `docs/PROGRESS.md` for the current state.
+The owner confirmed GitHub and LeetCode syncs and the source settings browser check. LeetCode calendar submissions and lifetime distinct solves are now separate metrics. Source settings routes and UI are deployed; Health Connect is explicitly unconnected. The owner selected a Samsung S25 running One UI 9.0 and Android 17 and can install an APK for a future Android companion. The data and implementation plan is in `docs/HEALTH_CONNECT_PLAN.md`. Do not claim Health Connect data is available until that client, permissions, upload, and real device data have been verified. The earlier AWS and browser notes above are historical status records; see `docs/PROGRESS.md` for the current state.
 
 ## 9. Instructions to coding agents
 
