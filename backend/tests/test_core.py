@@ -168,7 +168,7 @@ def test_sync_route_enforces_cooldown(monkeypatch):
 
     class Store:
         def try_start_sync(self, owner_id, source, now_epoch):
-            return False
+            return False, 23
 
     monkeypatch.setenv("OWNER_SUB", "owner")
     monkeypatch.setenv("EVENTS_TABLE", "test-table")
@@ -176,4 +176,20 @@ def test_sync_route_enforces_cooldown(monkeypatch):
     monkeypatch.setattr(api, "EventStore", lambda table: Store())
     monkeypatch.setattr(api, "sync_github", lambda *args: pytest.fail("GitHub should not be called during cooldown"))
     request = {"routeKey": "POST /api/v1/integrations/github/sync", "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "owner"}}}}}
-    assert api.handler(request, None)["statusCode"] == 429
+    result = api.handler(request, None)
+    assert result["statusCode"] == 429
+    assert __import__("json").loads(result["body"])["retryAfterSeconds"] == 23
+
+
+def test_cooldown_returns_remaining_seconds():
+    from botocore.exceptions import ClientError
+    from lifelog.store import EventStore
+
+    class Table:
+        def update_item(self, **kwargs):
+            raise ClientError({"Error": {"Code": "ConditionalCheckFailedException", "Message": "cooldown"}}, "UpdateItem")
+
+        def get_item(self, **kwargs):
+            return {"Item": {"nextAllowed": 130}}
+
+    assert EventStore(Table()).try_start_sync("owner", "github", 110) == (False, 20)

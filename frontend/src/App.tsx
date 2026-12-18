@@ -14,6 +14,9 @@ export default function App() {
   const [week, setWeek] = useState<WeekStats | null>(null)
   const [view, setView] = useState<'yesterday' | 'week'>('yesterday')
   const [error, setError] = useState('')
+  const [syncNotice, setSyncNotice] = useState('')
+  const [syncRetryAt, setSyncRetryAt] = useState(0)
+  const [syncWaitSeconds, setSyncWaitSeconds] = useState(0)
   const [busy, setBusy] = useState(false)
   const [manualTitle, setManualTitle] = useState('')
   const [manualCategory, setManualCategory] = useState('reading')
@@ -48,14 +51,34 @@ export default function App() {
     void start()
   }, [])
 
+  useEffect(() => {
+    if (!syncRetryAt) return
+    const tick = () => setSyncWaitSeconds(Math.max(0, Math.ceil((syncRetryAt - Date.now()) / 1000)))
+    tick()
+    const timer = window.setInterval(tick, 1000)
+    return () => window.clearInterval(timer)
+  }, [syncRetryAt])
+
   async function sync() {
     if (!user) return
-    setBusy(true); setError('')
+    setBusy(true); setError(''); setSyncNotice('')
     try {
       const response = await fetch(`${apiBase}/api/v1/integrations/github/sync`, { method: 'POST', headers: { Authorization: `Bearer ${user.access_token}` } })
+      if (response.status === 429) {
+        const result = await response.json() as { retryAfterSeconds?: number }
+        const wait = Math.max(1, Math.min(60, result.retryAfterSeconds ?? 60))
+        setSyncWaitSeconds(wait)
+        setSyncRetryAt(Date.now() + wait * 1000)
+        setSyncNotice('GitHub was synced recently.')
+        return
+      }
       if (!response.ok) throw new Error(`GitHub sync failed (${response.status})`)
+      setSyncWaitSeconds(60)
+      setSyncRetryAt(Date.now() + 60_000)
+      setSyncNotice('GitHub sync completed.')
       await load(user)
-    } catch (reason) { setError(String(reason)); setBusy(false) }
+    } catch (reason) { setError(String(reason)) }
+    finally { setBusy(false) }
   }
 
   async function signOut() {
@@ -63,6 +86,9 @@ export default function App() {
     setUser(null)
     setFeed(null)
     setWeek(null)
+    setSyncNotice('')
+    setSyncRetryAt(0)
+    setSyncWaitSeconds(0)
   }
 
   async function addManual(event: FormEvent<HTMLFormElement>) {
@@ -89,7 +115,8 @@ export default function App() {
   return <main className="mx-auto max-w-2xl px-6 py-12">
     <header className="mb-12"><p className="text-sm uppercase tracking-widest text-sky-300">LIFELOG</p><h1 className="mt-3 text-4xl font-semibold">Yesterday, in your own words.</h1><p className="mt-3 text-slate-300">A finite look at your GitHub and manually logged activity.</p></header>
     {!user ? <><button onClick={() => void auth.signinRedirect()} className="button">Sign in</button>{error && <p role="alert" className="mt-5 text-rose-300">{error}</p>}</> : <>
-      <div className="mb-8 flex items-center gap-3"><button onClick={() => void sync()} disabled={busy} className="button">Sync GitHub</button><button onClick={() => void signOut()} className="text-sm text-slate-300 underline">Sign out</button></div>
+      <div className="mb-2 flex items-center gap-3"><button onClick={() => void sync()} disabled={busy || syncWaitSeconds > 0} className="button">{syncWaitSeconds > 0 ? `Sync available in ${syncWaitSeconds}s` : 'Sync GitHub'}</button><button onClick={() => void signOut()} className="text-sm text-slate-300 underline">Sign out</button></div>
+      {syncNotice && <p role="status" className="mb-6 text-sm text-slate-300">{syncNotice} {syncWaitSeconds > 0 && `Try again in ${syncWaitSeconds} seconds.`}</p>}
       <form onSubmit={event => void addManual(event)} className="mb-10 space-y-3 rounded-xl border border-slate-700 p-5">
         <h2 className="text-lg font-medium">Log an activity</h2>
         <label className="block text-sm">Title<input required maxLength={120} value={manualTitle} onChange={event => setManualTitle(event.target.value)} className="mt-1 block w-full rounded bg-slate-800 p-2" /></label>

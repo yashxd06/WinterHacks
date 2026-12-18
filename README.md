@@ -6,7 +6,7 @@ LIFELOG is a personal-first data API and reflection app built for **AWS Winter H
 
 Instead of passively scrolling through strangers' updates on winter evenings, revisit your own progress. This is the product's motivation, not a claim of clinically proven behavior change.
 
-> **Status:** The API stack and [hosted app](https://main.d17pglftx3zvyo.amplifyapp.com/) are deployed in `ap-southeast-2`. Health, authentication rejection, CORS, and a real GitHub sync through Lambda and DynamoDB are verified. Signed-in browser verification is still pending, so the full Phase 1 gate remains open. See [progress](docs/PROGRESS.md).
+> **Status:** The API stack and [hosted app](https://main.d17pglftx3zvyo.amplifyapp.com/) are deployed in `ap-southeast-2`. Health, authentication rejection, CORS, and a real GitHub sync through Lambda and DynamoDB are verified. The owner reached the signed-in views; a sync cooldown UI fix has been deployed and awaits retest. The full Phase 1 gate remains open. See [progress](docs/PROGRESS.md).
 
 ## Planned MVP
 

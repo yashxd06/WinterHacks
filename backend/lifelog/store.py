@@ -19,20 +19,22 @@ class EventStore:
                 return False
             raise
 
-    def try_start_sync(self, owner_id: str, source: str, now_epoch: int, cooldown_seconds: int = 60) -> bool:
+    def try_start_sync(self, owner_id: str, source: str, now_epoch: int, cooldown_seconds: int = 60) -> tuple[bool, int]:
         from botocore.exceptions import ClientError
 
+        key = {"PK": f"OWNER#{owner_id}", "SK": f"INTEGRATION#{source}"}
         try:
             self.table.update_item(
-                Key={"PK": f"OWNER#{owner_id}", "SK": f"INTEGRATION#{source}"},
+                Key=key,
                 UpdateExpression="SET nextAllowed = :next",
                 ConditionExpression="attribute_not_exists(nextAllowed) OR nextAllowed <= :now",
                 ExpressionAttributeValues={":now": now_epoch, ":next": now_epoch + cooldown_seconds},
             )
-            return True
+            return True, 0
         except ClientError as exc:
             if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
-                return False
+                item = self.table.get_item(Key=key, ConsistentRead=True, ProjectionExpression="nextAllowed").get("Item", {})
+                return False, max(1, int(item.get("nextAllowed", now_epoch + 1)) - now_epoch)
             raise
 
     def list_between(self, owner_id: str, start: datetime, end: datetime, limit: int = 100) -> list[dict]:
