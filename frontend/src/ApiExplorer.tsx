@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 const routes = [
+  { path: '/api/v1/feed/today', label: 'Today feed' },
   { path: '/api/v1/feed/yesterday', label: 'Yesterday feed' },
   { path: '/api/v1/stats/week', label: 'This week' },
   { path: '/api/v1/integrations', label: 'Source status' },

@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 import boto3
 
-from .dates import week_window, yesterday_window
+from .dates import today_window, week_window, yesterday_window
 from .github import GitHubError
 from .health_connect import health_settings, public_aggregate, validate_daily_aggregate
 from .integrations import SOURCES, settings_for, validate_patch
@@ -70,8 +70,10 @@ def handler(event, context):
             return reply(400, {"error": str(exc)})
         stored = store.update_integration(claims["sub"], source, changes)
         return reply(200, {"integration": health_settings(stored) if source == "health_connect" else settings_for(source, stored)})
-    if route == "GET /api/v1/feed/yesterday":
-        day, start, end = yesterday_window(datetime.now(timezone.utc), os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata"))
+    if route in ("GET /api/v1/feed/yesterday", "GET /api/v1/feed/today"):
+        zone = os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata")
+        window = today_window if route.endswith("/today") else yesterday_window
+        day, start, end = window(datetime.now(timezone.utc), zone)
         visible = {source for source in SOURCES
                    if settings_for(source, store.get_integration(claims["sub"], source))["visible"]}
         matching = store.list_between(claims["sub"], start, end, limit=101, visible_sources=visible)
@@ -83,7 +85,7 @@ def handler(event, context):
         }
         health_state = health_settings(store.get_integration(claims["sub"], "health_connect"))
         health = public_aggregate(store.get_health_day(claims["sub"], day)) if health_state["visible"] else None
-        return reply(200, {"date": day, "timezone": os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata"),
+        return reply(200, {"date": day, "timezone": zone,
                            "events": events, "limit": 100, "partial": len(matching) > 100,
                            "summary": {"githubPublicEvents": sum(item["source"] == "github" for item in events),
                                        "leetcode": leetcode, "healthConnect": health}})

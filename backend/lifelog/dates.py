@@ -12,6 +12,15 @@ def yesterday_window(now: datetime, timezone_name: str = "Asia/Kolkata") -> tupl
     return day.isoformat(), start, end
 
 
+def today_window(now: datetime, timezone_name: str = "Asia/Kolkata") -> tuple[str, datetime, datetime]:
+    if now.tzinfo is None:
+        raise ValueError("now must include timezone")
+    zone = ZoneInfo(timezone_name)
+    day = now.astimezone(zone).date()
+    start = datetime.combine(day, time.min, zone).astimezone(timezone.utc)
+    return day.isoformat(), start, now.astimezone(timezone.utc)
+
+
 def utc_iso(value: datetime) -> str:
     return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 

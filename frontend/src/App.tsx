@@ -16,10 +16,11 @@ const olderThanDay = (timestamp: string) => Date.now() - new Date(timestamp).get
 export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [feed, setFeed] = useState<Feed | null>(null)
+  const [todayFeed, setTodayFeed] = useState<Feed | null>(null)
   const [todayHealth, setTodayHealth] = useState<TodayHealth | null>(null)
   const [week, setWeek] = useState<WeekStats | null>(null)
   const [integrations, setIntegrations] = useState<Integration[]>([])
-  const [view, setView] = useState<'yesterday' | 'week'>('yesterday')
+  const [view, setView] = useState<'today' | 'yesterday' | 'week'>('today')
   const [error, setError] = useState('')
   const [syncNotice, setSyncNotice] = useState('')
   const [syncRetryAt, setSyncRetryAt] = useState(0)
@@ -37,11 +38,12 @@ export default function App() {
     setBusy(true); setError('')
     try {
       const headers = { Authorization: `Bearer ${current.access_token}` }
-      const [feedResponse, weekResponse, integrationsResponse, todayResponse] = await Promise.all([
+      const [feedResponse, weekResponse, integrationsResponse, todayResponse, todayFeedResponse] = await Promise.all([
         fetch(`${apiBase}/api/v1/feed/yesterday`, { headers }),
         fetch(`${apiBase}/api/v1/stats/week`, { headers }),
         fetch(`${apiBase}/api/v1/integrations`, { headers }),
         fetch(`${apiBase}/api/v1/integrations/health-connect/today`, { headers }),
+        fetch(`${apiBase}/api/v1/feed/today`, { headers }),
       ])
       const failures: string[] = []
       if (feedResponse.ok) setFeed(await feedResponse.json() as Feed)
@@ -52,6 +54,8 @@ export default function App() {
       else failures.push(`Settings request failed (${integrationsResponse.status})`)
       if (todayResponse.ok) setTodayHealth(await todayResponse.json() as TodayHealth)
       else failures.push(`Today health request failed (${todayResponse.status})`)
+      if (todayFeedResponse.ok) setTodayFeed(await todayFeedResponse.json() as Feed)
+      else failures.push(`Today feed request failed (${todayFeedResponse.status})`)
       if (failures.length) setError(`Some data could not refresh; shown values may be old. ${failures.join('; ')}`)
       else setLastLoadedAt(new Date().toISOString())
     } catch (reason) { setError(`Could not refresh; shown values may be old. ${String(reason)}`) }
@@ -157,6 +161,7 @@ export default function App() {
     await auth.removeUser()
     setUser(null)
     setFeed(null)
+    setTodayFeed(null)
     setTodayHealth(null)
     setWeek(null)
     setIntegrations([])
@@ -210,7 +215,12 @@ export default function App() {
       {busy && <p role="status">Loading…</p>}
       {error && <p role="alert" className="mb-6 text-rose-300">{error}</p>}
       {todayHealth?.aggregate && <section className="mb-6 rounded-xl border border-slate-700 p-5"><h2 className="text-lg font-medium">Today so far · {todayHealth.date}</h2><p className="text-sm text-slate-400">Health Connect · {todayHealth.timezone} · last uploaded {new Date(todayHealth.aggregate.syncedAt).toLocaleString()}</p><p className="mt-2">{todayHealth.aggregate.steps ?? 'No data'} steps · {todayHealth.aggregate.distanceMeters ?? 'No data'} m · {todayHealth.aggregate.activeCaloriesKcal ?? 'No data'} active kcal</p></section>}
-      <nav aria-label="Activity views" className="mb-6 flex gap-4"><button className={view === 'yesterday' ? 'font-semibold text-sky-300' : 'text-slate-300'} onClick={() => setView('yesterday')}>Yesterday</button><button className={view === 'week' ? 'font-semibold text-sky-300' : 'text-slate-300'} onClick={() => setView('week')}>This week</button></nav>
+      <nav aria-label="Activity views" className="mb-6 flex gap-4"><button className={view === 'today' ? 'font-semibold text-sky-300' : 'text-slate-300'} onClick={() => setView('today')}>Today</button><button className={view === 'yesterday' ? 'font-semibold text-sky-300' : 'text-slate-300'} onClick={() => setView('yesterday')}>Yesterday</button><button className={view === 'week' ? 'font-semibold text-sky-300' : 'text-slate-300'} onClick={() => setView('week')}>This week</button></nav>
+      {view === 'today' && todayFeed && <section><h2 className="text-2xl font-medium">Today so far · {todayFeed.date}</h2><p className="mb-3 text-sm text-slate-400">{todayFeed.timezone} · saved GitHub public events and LeetCode calendar submissions</p>
+        {todayFeed.partial && <p role="status" className="mb-4 text-sm text-amber-300">Only the first {todayFeed.limit} visible events are shown; counts from this event list are partial.</p>}
+        <div className="mb-6 rounded-xl border border-slate-700 p-5"><p>GitHub: {todayFeed.summary.githubPublicEvents} public events{todayFeed.partial ? ' shown' : ''}</p><p>LeetCode: {integrations.find(item => item.source === 'leetcode')?.visible === false ? 'hidden' : todayFeed.summary.leetcode ? `${todayFeed.summary.leetcode.calendarSubmissions} calendar submissions` : 'sync to see submissions'}</p>{todayFeed.summary.leetcode && <p>LeetCode total: {todayFeed.summary.leetcode.totalSolved} lifetime distinct problems solved</p>}<p className="mt-2 text-xs text-slate-400">Sync each source to fetch recent activity. GitHub public events can arrive late. LeetCode calendar counts include all submission outcomes and may use a different day boundary.</p></div>
+        {todayFeed.events.length === 0 ? <p className="rounded-xl border border-slate-700 p-6">No individual events are available for today yet. LeetCode calendar submissions appear above when synced.</p> : <ol className="space-y-3">{todayFeed.events.map(item => <li key={item.id} className="rounded-xl border border-slate-700 bg-slate-900 p-5"><p className="font-medium">{item.title}</p><p className="mt-2 text-sm text-slate-400">{new Date(item.timestamp).toLocaleTimeString('en-IN', { timeZone: todayFeed.timezone, hour: '2-digit', minute: '2-digit' })} · {item.source} · {item.type}</p></li>)}</ol>}
+      </section>}
       {view === 'yesterday' && feed && <section><h2 className="text-2xl font-medium">{feed.date}</h2><p className="mb-3 text-sm text-slate-400">{feed.timezone} · GitHub events and manual activity</p>
         {feed.partial && <p role="status" className="mb-4 text-sm text-amber-300">Only the first {feed.limit} visible events are shown for yesterday; counts from this event list are partial.</p>}
         <div className="mb-6 rounded-xl border border-slate-700 p-5"><p>GitHub: {feed.summary.githubPublicEvents} public events{feed.partial ? ' shown' : ''}</p><p>LeetCode: {integrations.find(item => item.source === 'leetcode')?.visible === false ? 'hidden' : feed.summary.leetcode ? `${feed.summary.leetcode.calendarSubmissions} calendar submissions` : 'sync to see submissions'}</p>{feed.summary.leetcode && <p>LeetCode total: {feed.summary.leetcode.totalSolved} distinct problems solved</p>}{feed.summary.healthConnect && <p>Health Connect: {feed.summary.healthConnect.steps ?? 'No data'} steps · {feed.summary.healthConnect.distanceMeters ?? 'No data'} m · {feed.summary.healthConnect.activeCaloriesKcal ?? 'No data'} active kcal</p>}<p className="mt-2 text-xs text-slate-400">LeetCode daily counts use its calendar date and include all submissions, not only accepted ones.</p></div>

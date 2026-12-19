@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from lifelog.dates import week_window, yesterday_window
+from lifelog.dates import today_window, week_window, yesterday_window
 from lifelog.github import GitHubError, fetch_public_events, normalize
 from lifelog.integrations import validate_patch
 from lifelog.leetcode import LeetCodeError, fetch_public_profile, normalize as normalize_leetcode
@@ -32,9 +32,18 @@ def test_yesterday_uses_local_calendar_day():
 def test_yesterday_rolls_over_at_owner_midnight():
     before = yesterday_window(datetime(2026, 12, 19, 18, 29, 59, tzinfo=timezone.utc))
     after = yesterday_window(datetime(2026, 12, 19, 18, 30, tzinfo=timezone.utc))
+    assert before[0] != after[0]
     assert before[0] == "2026-12-18"
     assert after[0] == "2026-12-19"
     assert before[2] == after[1]
+
+
+def test_today_window_starts_at_owner_midnight_and_ends_now():
+    now = datetime(2026, 12, 19, 18, 45, tzinfo=timezone.utc)
+    day, start, end = today_window(now)
+    assert day == "2026-12-20"
+    assert start == datetime(2026, 12, 19, 18, 30, tzinfo=timezone.utc)
+    assert end == now
 
 
 def test_timezone_boundary_handles_dst():
@@ -546,6 +555,32 @@ def test_yesterday_summary_keeps_github_events_separate_from_leetcode_calendar(m
     assert summary["githubPublicEvents"] == 1
     assert summary["leetcode"]["calendarSubmissions"] == 1
     assert summary["leetcode"]["totalSolved"] == 331
+
+
+def test_today_feed_uses_owner_day_and_separate_leetcode_count(monkeypatch):
+    import importlib
+    import json
+    api = importlib.import_module("lifelog.handler")
+    class Resource:
+        def Table(self, name): return object()
+    class Store:
+        def get_integration(self, owner_id, source): return {}
+        def list_between(self, owner_id, start, end, limit, visible_sources):
+            assert (start, end, limit) == ("start", "now", 101)
+            return [{"source": "github", "id": "github-1"}]
+        def get_leetcode_snapshot(self, owner_id):
+            return {"totalSolved": 332, "dailySubmissions": {"2026-12-20": 2}, "syncedAt": "2026-12-20T01:00:00Z"}
+        def get_health_day(self, owner_id, day): return None
+    monkeypatch.setenv("OWNER_SUB", "owner")
+    monkeypatch.setenv("EVENTS_TABLE", "test-table")
+    monkeypatch.setattr(api.boto3, "resource", lambda service: Resource())
+    monkeypatch.setattr(api, "EventStore", lambda table: Store())
+    monkeypatch.setattr(api, "today_window", lambda now, zone: ("2026-12-20", "start", "now"))
+    request = {"routeKey": "GET /api/v1/feed/today", "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "owner"}}}}}
+    body = json.loads(api.handler(request, None)["body"])
+    assert body["date"] == "2026-12-20"
+    assert body["summary"]["githubPublicEvents"] == 1
+    assert body["summary"]["leetcode"]["calendarSubmissions"] == 2
 
 
 def test_yesterday_reports_when_visible_event_limit_is_reached(monkeypatch):

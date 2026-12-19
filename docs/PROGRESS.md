@@ -1,6 +1,12 @@
 # LIFELOG progress
 
-Updated: 2026-12-19
+Updated: 2026-12-20
+
+## Today feed deployment
+
+- Added a Today feed route and tab for stored GitHub public events and LeetCode calendar submissions. It applies the same source visibility and event cap as Yesterday and uses the owner timezone from midnight through request time.
+- Local gate: 49 backend tests passed, frontend production build passed, and SAM validate/build passed. The existing stack reached `UPDATE_COMPLETE`, Amplify manual deployment job 15 succeeded, the new route returned `401` without authentication, and the hosted site returned `200`.
+- The existing signed-in Chrome session loaded the new Today tab on 2026-12-20 just after midnight in Asia/Kolkata. It displayed the current date, zero GitHub public events, zero LeetCode calendar submissions, and the saved lifetime solved total without an error. A nonzero Today activity has not yet been observed live.
 
 ## Verified locally
 

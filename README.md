@@ -34,6 +34,7 @@ Later possibilities include Codeforces, additional fitness platforms, book/movie
 
 ```http
 GET  /api/v1/feed/yesterday             # deployed; real GitHub events shown in signed-in browser
+GET  /api/v1/feed/today                 # deployed; signed-in Today tab verified
 GET  /api/v1/stats/week                 # deployed; authenticated browser path pending verification
 GET  /api/v1/integrations               # deployed; source status and settings
 POST /api/v1/integrations/github/sync  # deployed; internal Lambda sync verified

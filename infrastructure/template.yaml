@@ -151,6 +151,12 @@ Resources:
             ApiId: !Ref Api
             Path: /api/v1/feed/yesterday
             Method: GET
+        Today:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /api/v1/feed/today
+            Method: GET
         Week:
           Type: HttpApi
           Properties:
