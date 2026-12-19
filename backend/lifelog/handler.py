@@ -14,7 +14,7 @@ from .leetcode import LeetCodeError
 from .manual import create_manual_event
 from .store import EventStore
 from .sync import sync_github, sync_leetcode
-from .stats import week_stats
+from .stats import leetcode_week, week_stats
 
 
 def reply(status: int, body: dict) -> dict:
@@ -89,12 +89,20 @@ def handler(event, context):
                                        "leetcode": leetcode, "healthConnect": health}})
     if route == "GET /api/v1/stats/week":
         zone = os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata")
-        week_start, start, end = week_window(datetime.now(timezone.utc), zone)
+        now = datetime.now(timezone.utc)
+        week_start, start, end = week_window(now, zone)
+        today = now.astimezone(ZoneInfo(zone)).date().isoformat()
         visible = {source for source in SOURCES
                    if settings_for(source, store.get_integration(claims["sub"], source))["visible"]}
         events = [item for item in store.list_between(claims["sub"], start, end, limit=1001)
                   if item["source"] in visible]
-        return reply(200, {"weekStart": week_start, "timezone": zone, "through": end.isoformat().replace("+00:00", "Z"), **week_stats(events[:1000], zone), "limit": 1000, "partial": len(events) > 1000})
+        leetcode = leetcode_week(store.get_leetcode_snapshot(claims["sub"]) if "leetcode" in visible else None,
+                                 week_start, today)
+        health_visible = health_settings(store.get_integration(claims["sub"], "health_connect"))["visible"]
+        health_days = [public_aggregate(item) for item in store.list_health_days(claims["sub"], week_start, today)] if health_visible else []
+        return reply(200, {"weekStart": week_start, "timezone": zone, "through": end.isoformat().replace("+00:00", "Z"),
+                           **week_stats(events[:1000], zone), "limit": 1000, "partial": len(events) > 1000,
+                           "leetcode": leetcode, "healthConnectDays": health_days})
     if route == "POST /api/v1/integrations/github/sync":
         if not settings_for("github", store.get_integration(claims["sub"], "github"))["enabled"]:
             return reply(409, {"error": "source_disabled"})

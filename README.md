@@ -49,6 +49,8 @@ The live health endpoint returns `200`, while unauthenticated personal routes re
 
 Source settings separate **enabled** (allows new syncs or manual entries) from **visible** (included in the views). Hiding a source keeps its stored history. The Health Connect APK reads three daily aggregates with the owner's permission, signs in through Cognito, and uploads only on a button press. Phone read and upload are verified. A current-day upload appears in the Today panel; it appears in Yesterday on the following day. Uploaded health totals can be deleted from the hosted source settings.
 
+This week counts individual GitHub and manual events separately from LeetCode calendar submissions and uploaded Health Connect daily totals. Today's health values may be partial until uploaded again. A week crossing New Year marks the LeetCode calendar as partial because the current snapshot does not include the prior year's calendar.
+
 ## Development approach
 
 1. **Phase 1:** repo skeleton, event schema, GitHub adapter, AWS Lambda/API Gateway/DynamoDB, basic live feed.
@@ -56,7 +58,7 @@ Source settings separate **enabled** (allows new syncs or manual entries) from *
 3. **Phase 3:** correct yesterday and weekly aggregation, API explorer, edge-case tests.
 4. **Phase 4:** accessible UI polish, restrained GSAP/3D effects, deployment verification, documentation, demo and submission.
 
-The Phase 1 real-GitHub-event frontend gate is verified. Phase 2 is nearly complete: the owner has confirmed LeetCode calendar counts, source settings, and Health Connect's current-day upload, while manual activity creation through the hosted form remains to be verified as a second event source.
+The Phase 1 and Phase 2 gates are verified: real GitHub and manual events appear in the hosted Yesterday and This week views. LeetCode calendar counts and Health Connect uploads also work; they remain separate from individual event counts. Phase 3 is underway.
 
 ## Architecture (target)
 

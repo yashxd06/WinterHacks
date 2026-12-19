@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 
@@ -15,3 +15,18 @@ def week_stats(events: list[dict], timezone_name: str) -> dict:
         categories[category] = categories.get(category, 0) + 1
         days[day] = days.get(day, 0) + 1
     return {"eventCount": len(events), "eventsBySource": sources, "eventsByCategory": categories, "eventsByDay": dict(sorted(days.items()))}
+
+
+def leetcode_week(snapshot: dict | None, monday: str, today: str) -> dict | None:
+    if snapshot is None:
+        return None
+    start, end = date.fromisoformat(monday), date.fromisoformat(today)
+    calendar = snapshot.get("dailySubmissions", {})
+    daily = {}
+    day = start
+    while day <= end:
+        daily[day.isoformat()] = int(calendar.get(day.isoformat(), 0))
+        day += timedelta(days=1)
+    return {"calendarSubmissions": sum(daily.values()), "dailySubmissions": daily,
+            "totalSolved": int(snapshot["totalSolved"]), "syncedAt": snapshot["syncedAt"],
+            "partialCalendar": start.year != end.year}

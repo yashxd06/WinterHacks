@@ -76,6 +76,16 @@ class EventStore:
     def get_health_day(self, owner_id: str, day: str) -> dict | None:
         return self.table.get_item(Key={"PK": f"OWNER#{owner_id}", "SK": f"HEALTH#{day}"}, ConsistentRead=True).get("Item")
 
+    def list_health_days(self, owner_id: str, first_day: str, last_day: str) -> list[dict]:
+        from boto3.dynamodb.conditions import Key
+
+        result = self.table.query(
+            KeyConditionExpression=Key("PK").eq(f"OWNER#{owner_id}") & Key("SK").between(
+                f"HEALTH#{first_day}", f"HEALTH#{last_day}"),
+            ConsistentRead=True, Limit=7,
+        )
+        return result.get("Items", [])
+
     def delete_health_data(self, owner_id: str) -> None:
         from boto3.dynamodb.conditions import Key
 

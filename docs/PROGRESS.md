@@ -31,6 +31,8 @@ Updated: 2026-12-19
 - A deployed internal PATCH of manual visibility to its existing `true` value returned `200` with manual still enabled and visible. This verified the write route without changing the owner's current behavior.
 - The owner supplied a signed-in browser screenshot showing four real GitHub public events in Yesterday after sync. This closes the Phase 1 end-to-end gate: real GitHub events reached the deployed frontend through AWS storage and API.
 - The owner confirmed the hosted Today panel displays the Health Connect upload from the Samsung S25.
+- The owner supplied signed-in screenshots showing two real manual reading activities: one on the previous day in Yesterday and both in This week's totals. The week shows four GitHub and two manual events, with the two manual events assigned to their respective local dates. This closes the Phase 2 two-source event gate.
+- The first Phase 3 weekly source update reached `UPDATE_COMPLETE`, and Amplify job 8 succeeded. An internal owner-scoped Lambda read returned the new LeetCode and Health Connect sections alongside individual events; no metric values were printed during the check. The hosted bundle contains the new weekly panel. Owner browser verification remains pending.
 
 ## Pending verification
 
@@ -39,14 +41,13 @@ Updated: 2026-12-19
 
 - Android version 0.2.0 uses Cognito authorization code with PKCE, manual upload, and in-memory tokens. Its manifest requests the three Health Connect read permissions and internet access. The Android build and phone upload succeeded. Repeat upload and deletion remain to be tested.
 - Verify Yesterday after a full day with uploaded Health Connect records. The source status and Today panel are confirmed working.
-- Verify manual activity creation through the hosted app with a real entry. LeetCode's calendar summary is visible, but its public recent accepted list remains empty, so it has not supplied an individual event for the Phase 2 unified-event gate.
+- Phase 3 first slice is deployed: This week now includes LeetCode calendar submissions and dated Health Connect aggregates separately from individual event counts. The cross-year LeetCode calendar limitation is explicit. Local gate: 35 backend tests, frontend production build, and SAM build passed. Owner browser verification remains pending.
 - The owner-provided browser screenshot shows the corrected LeetCode Yesterday calendar count and lifetime solved total. Source settings also work in the browser.
 
 ## Temporary work order
 
-1. Verify one real manual activity through the hosted form and Yesterday or This week.
-2. Close the Phase 2 gate with GitHub and manual events. Keep LeetCode calendar counts separate from individual events.
-3. Start Phase 3 correctness, API documentation, and data-state work. Manual update/delete and Health Connect repeat/delete verification remain follow-up tasks.
-4. Continue product and submission work in the four-phase plan.
+1. Verify the Phase 3 weekly source measures in the signed-in browser.
+2. Continue Phase 3 edge-case checks, API documentation, and data-state work. Manual update/delete and Health Connect repeat/delete verification remain follow-up tasks.
+3. Continue product and submission work in the four-phase plan.
 
-The API and frontend are deployed. The signed-in Phase 1 GitHub gate is verified; Phase 2's second event source remains to be verified.
+The API and frontend are deployed. Phase 1 and Phase 2 end-to-end gates are verified; Phase 3 is in progress.

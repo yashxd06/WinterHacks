@@ -7,7 +7,7 @@ from lifelog.github import GitHubError, fetch_public_events, normalize
 from lifelog.integrations import validate_patch
 from lifelog.leetcode import LeetCodeError, fetch_public_profile, normalize as normalize_leetcode
 from lifelog.manual import create_manual_event
-from lifelog.stats import week_stats
+from lifelog.stats import leetcode_week, week_stats
 from lifelog.sync import sync_github, sync_leetcode
 
 
@@ -82,6 +82,52 @@ def test_week_counts_events_by_local_day_and_source():
     assert result["eventCount"] == 2
     assert result["eventsBySource"] == {"github": 2}
     assert result["eventsByDay"] == {"2026-12-16": 1, "2026-12-17": 1}
+
+
+def test_leetcode_week_keeps_calendar_submissions_separate_from_events():
+    snapshot = {"totalSolved": 10, "syncedAt": "2026-12-19T12:00:00Z",
+                "dailySubmissions": {"2026-12-14": 2, "2026-12-17": 1, "2026-12-20": 5}}
+    result = leetcode_week(snapshot, "2026-12-14", "2026-12-19")
+    assert result["calendarSubmissions"] == 3
+    assert result["dailySubmissions"]["2026-12-19"] == 0
+    assert "2026-12-20" not in result["dailySubmissions"]
+    assert result["totalSolved"] == 10
+    assert result["partialCalendar"] is False
+    assert leetcode_week(snapshot, "2026-12-28", "2027-01-01")["partialCalendar"] is True
+
+
+def test_week_route_keeps_source_metrics_out_of_event_count(monkeypatch):
+    import importlib
+    import json
+    from datetime import timedelta
+    from zoneinfo import ZoneInfo
+    api = importlib.import_module("lifelog.handler")
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    monday = today - timedelta(days=today.weekday())
+    class Resource:
+        def Table(self, name): return object()
+    class Store:
+        def get_integration(self, owner_id, source): return {"lastSuccessAt": "2026-12-19T12:00:00Z"} if source == "health_connect" else {}
+        def list_between(self, owner_id, start, end, limit):
+            return [{"source": "manual", "category": "reading", "timestamp": "2026-12-19T12:00:00Z"}]
+        def get_leetcode_snapshot(self, owner_id):
+            return {"totalSolved": 10, "syncedAt": "2026-12-19T12:00:00Z",
+                    "dailySubmissions": {today.isoformat(): 2}}
+        def list_health_days(self, owner_id, first, last):
+            assert (first, last) == (monday.isoformat(), today.isoformat())
+            return [{"date": today.isoformat(), "timezone": "Asia/Kolkata", "steps": 100,
+                     "distanceMeters": None, "activeCaloriesKcal": None, "syncedAt": "2026-12-19T12:00:00Z"}]
+    monkeypatch.setenv("OWNER_SUB", "owner")
+    monkeypatch.setenv("EVENTS_TABLE", "test-table")
+    monkeypatch.setattr(api.boto3, "resource", lambda service: Resource())
+    monkeypatch.setattr(api, "EventStore", lambda table: Store())
+    request = {"routeKey": "GET /api/v1/stats/week",
+               "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "owner"}}}}}
+    body = json.loads(api.handler(request, None)["body"])
+    assert body["eventCount"] == 1
+    assert body["leetcode"]["calendarSubmissions"] == 2
+    assert len(body["healthConnectDays"]) == 1
+    assert body["healthConnectDays"][0]["steps"] == 100
 
 
 def test_manual_event_is_utc_and_owner_scoped():
