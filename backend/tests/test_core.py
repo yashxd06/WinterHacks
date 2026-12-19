@@ -29,6 +29,14 @@ def test_yesterday_uses_local_calendar_day():
     assert end.isoformat() == "2026-12-16T18:30:00+00:00"
 
 
+def test_yesterday_rolls_over_at_owner_midnight():
+    before = yesterday_window(datetime(2026, 12, 19, 18, 29, 59, tzinfo=timezone.utc))
+    after = yesterday_window(datetime(2026, 12, 19, 18, 30, tzinfo=timezone.utc))
+    assert before[0] == "2026-12-18"
+    assert after[0] == "2026-12-19"
+    assert before[2] == after[1]
+
+
 def test_timezone_boundary_handles_dst():
     _, start, end = yesterday_window(datetime(2026, 3, 9, 12, tzinfo=timezone.utc), "America/New_York")
     assert (end - start).total_seconds() == 23 * 3600
@@ -73,6 +81,14 @@ def test_week_starts_monday_in_owner_timezone():
     assert end.isoformat() == "2026-12-17T01:00:00+00:00"
 
 
+def test_week_rolls_over_at_owner_monday_midnight():
+    sunday = week_window(datetime(2026, 12, 20, 18, 29, 59, tzinfo=timezone.utc))
+    monday = week_window(datetime(2026, 12, 20, 18, 30, tzinfo=timezone.utc))
+    assert sunday[0] == "2026-12-14"
+    assert monday[0] == "2026-12-21"
+    assert monday[1].isoformat() == "2026-12-20T18:30:00+00:00"
+
+
 def test_week_counts_events_by_local_day_and_source():
     events = [
         {"timestamp": "2026-12-16T18:29:00Z", "source": "github", "category": "development"},
@@ -94,6 +110,10 @@ def test_leetcode_week_keeps_calendar_submissions_separate_from_events():
     assert result["totalSolved"] == 10
     assert result["partialCalendar"] is False
     assert leetcode_week(snapshot, "2026-12-28", "2027-01-01")["partialCalendar"] is True
+    covered = snapshot | {"calendarYears": [2026, 2027],
+                          "dailySubmissions": {"2026-12-31": 1, "2027-01-01": 2}}
+    assert leetcode_week(covered, "2026-12-28", "2027-01-01")["calendarSubmissions"] == 3
+    assert leetcode_week(covered, "2026-12-28", "2027-01-01")["partialCalendar"] is False
 
 
 def test_week_route_keeps_source_metrics_out_of_event_count(monkeypatch):
@@ -263,8 +283,8 @@ def test_leetcode_sync_is_idempotent_and_empty_is_valid():
             before = len(self.ids)
             self.ids.add(event.id)
             return len(self.ids) > before
-        def save_leetcode_snapshot(self, owner_id, total_solved, calendar, synced_at):
-            self.snapshot = (owner_id, total_solved, calendar, synced_at)
+        def save_leetcode_snapshot(self, owner_id, total_solved, calendar, synced_at, years):
+            self.snapshot = (owner_id, total_solved, calendar, synced_at, years)
     store = Store()
     raw = {"id": "42", "title": "Two Sum", "titleSlug": "two-sum", "timestamp": "1760000000"}
     now = datetime(2026, 12, 18, 12, tzinfo=timezone.utc)
@@ -276,6 +296,43 @@ def test_leetcode_sync_is_idempotent_and_empty_is_valid():
     assert result["totalSolved"] == 331
     assert result["fetchedRecentAccepted"] == 0
     assert store.snapshot[:3] == ("owner", 331, {"2026-12-17": 1})
+
+
+def test_leetcode_sync_fetches_both_calendar_years_at_new_year():
+    calls = []
+    class Store:
+        def __init__(self): self.snapshot = None
+        def put_if_new(self, event): return True
+        def save_leetcode_snapshot(self, owner_id, total_solved, calendar, synced_at, years):
+            self.snapshot = (calendar, years)
+    def fetch(_username, year):
+        calls.append(year)
+        return {"recentAccepted": [], "totalSolved": 10,
+                "dailySubmissions": {("2026-12-31" if year == 2026 else "2027-01-01"): 1}}
+    store = Store()
+    result = sync_leetcode(store, "owner", "sample", fetch,
+                           now=datetime(2027, 1, 1, 12, tzinfo=timezone.utc))
+    assert calls == [2027, 2026]
+    assert result["yesterdaySubmissions"] == 1
+    assert store.snapshot[1] == [2026, 2027]
+    assert leetcode_week({"dailySubmissions": store.snapshot[0], "calendarYears": store.snapshot[1],
+                          "totalSolved": 10, "syncedAt": "2027-01-01T12:00:00Z"},
+                         "2026-12-28", "2027-01-01")["partialCalendar"] is False
+
+
+def test_leetcode_sync_fetches_previous_year_for_yesterday_when_jan_first_is_monday():
+    calls = []
+    class Store:
+        def put_if_new(self, event): return True
+        def save_leetcode_snapshot(self, *args): pass
+    def fetch(_username, year):
+        calls.append(year)
+        return {"recentAccepted": [], "totalSolved": 10,
+                "dailySubmissions": {"2023-12-31": 2} if year == 2023 else {}}
+    result = sync_leetcode(Store(), "owner", "sample", fetch,
+                           now=datetime(2024, 1, 1, 12, tzinfo=timezone.utc))
+    assert calls == [2024, 2023]
+    assert result["yesterdaySubmissions"] == 2
 
 
 def test_leetcode_provider_error_is_not_empty_success():

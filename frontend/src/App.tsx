@@ -6,9 +6,10 @@ import { auth } from './auth'
 type LifeEvent = { id: string; title: string; timestamp: string; type: string; source: string }
 type Feed = { date: string; timezone: string; events: LifeEvent[]; summary: { githubPublicEvents: number; leetcode: null | { calendarSubmissions: number; totalSolved: number; syncedAt: string }; healthConnect: null | { steps: number | null; distanceMeters: number | null; activeCaloriesKcal: number | null; syncedAt: string } } }
 type TodayHealth = { date: string; timezone: string; aggregate: Feed['summary']['healthConnect'] }
-type WeekStats = { weekStart: string; timezone: string; through: string; eventCount: number; eventsBySource: Record<string, number>; eventsByCategory: Record<string, number>; eventsByDay: Record<string, number>; partial: boolean; limit: number; leetcode: null | { calendarSubmissions: number; dailySubmissions: Record<string, number>; totalSolved: number; partialCalendar: boolean }; healthConnectDays: Array<{ date: string; steps: number | null; distanceMeters: number | null; activeCaloriesKcal: number | null }> }
+type WeekStats = { weekStart: string; timezone: string; through: string; eventCount: number; eventsBySource: Record<string, number>; eventsByCategory: Record<string, number>; eventsByDay: Record<string, number>; partial: boolean; limit: number; leetcode: null | { calendarSubmissions: number; dailySubmissions: Record<string, number>; totalSolved: number; syncedAt: string; partialCalendar: boolean }; healthConnectDays: Array<{ date: string; steps: number | null; distanceMeters: number | null; activeCaloriesKcal: number | null }> }
 type Integration = { source: string; connected: boolean; enabled: boolean; visible: boolean; status?: string; lastSyncAt: string | null; lastAttemptAt: string | null; lastError: string | null }
 const apiBase = import.meta.env.VITE_API_BASE_URL as string
+const olderThanDay = (timestamp: string) => Date.now() - new Date(timestamp).getTime() > 86_400_000
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null)
@@ -24,6 +25,7 @@ export default function App() {
   const [leetcodeRetryAt, setLeetcodeRetryAt] = useState(0)
   const [leetcodeWaitSeconds, setLeetcodeWaitSeconds] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [lastLoadedAt, setLastLoadedAt] = useState<string | null>(null)
   const [manualTitle, setManualTitle] = useState('')
   const [manualCategory, setManualCategory] = useState('reading')
   const [manualTime, setManualTime] = useState('')
@@ -47,8 +49,9 @@ export default function App() {
       else failures.push(`Settings request failed (${integrationsResponse.status})`)
       if (todayResponse.ok) setTodayHealth(await todayResponse.json() as TodayHealth)
       else failures.push(`Today health request failed (${todayResponse.status})`)
-      if (failures.length) setError(failures.join('; '))
-    } catch (reason) { setError(String(reason)) }
+      if (failures.length) setError(`Some data could not refresh; shown values may be old. ${failures.join('; ')}`)
+      else setLastLoadedAt(new Date().toISOString())
+    } catch (reason) { setError(`Could not refresh; shown values may be old. ${String(reason)}`) }
     finally { setBusy(false) }
   }
 
@@ -159,6 +162,7 @@ export default function App() {
     setSyncWaitSeconds(0)
     setLeetcodeRetryAt(0)
     setLeetcodeWaitSeconds(0)
+    setLastLoadedAt(null)
   }
 
   async function addManual(event: FormEvent<HTMLFormElement>) {
@@ -185,9 +189,10 @@ export default function App() {
   return <main className="mx-auto max-w-2xl px-6 py-12">
     <header className="mb-12"><p className="text-sm uppercase tracking-widest text-sky-300">LIFELOG</p><h1 className="mt-3 text-4xl font-semibold">Yesterday, in your own words.</h1><p className="mt-3 text-slate-300">A finite look at GitHub, LeetCode, and manually logged activity.</p></header>
     {!user ? <><button onClick={() => void auth.signinRedirect()} className="button">Sign in</button>{error && <p role="alert" className="mt-5 text-rose-300">{error}</p>}</> : <>
-      <div className="mb-2 flex flex-wrap items-center gap-3"><button onClick={() => void sync()} disabled={busy || syncWaitSeconds > 0 || integrations.find(item => item.source === 'github')?.enabled === false} className="button">{syncWaitSeconds > 0 ? `GitHub in ${syncWaitSeconds}s` : 'Sync GitHub'}</button><button onClick={() => void syncLeetCode()} disabled={busy || leetcodeWaitSeconds > 0 || integrations.find(item => item.source === 'leetcode')?.enabled === false} className="button">{leetcodeWaitSeconds > 0 ? `LeetCode in ${leetcodeWaitSeconds}s` : 'Sync LeetCode'}</button><button onClick={() => void signOut()} className="text-sm text-slate-300 underline">Sign out</button></div>
+      <div className="mb-2 flex flex-wrap items-center gap-3"><button onClick={() => void sync()} disabled={busy || syncWaitSeconds > 0 || integrations.find(item => item.source === 'github')?.enabled === false} className="button">{syncWaitSeconds > 0 ? `GitHub in ${syncWaitSeconds}s` : 'Sync GitHub'}</button><button onClick={() => void syncLeetCode()} disabled={busy || leetcodeWaitSeconds > 0 || integrations.find(item => item.source === 'leetcode')?.enabled === false} className="button">{leetcodeWaitSeconds > 0 ? `LeetCode in ${leetcodeWaitSeconds}s` : 'Sync LeetCode'}</button><button onClick={() => void load(user)} disabled={busy} className="text-sm text-sky-300 underline">Refresh data</button><button onClick={() => void signOut()} className="text-sm text-slate-300 underline">Sign out</button></div>
+      {lastLoadedAt && <p className="mb-2 text-xs text-slate-400">Views last checked: {new Date(lastLoadedAt).toLocaleString()}</p>}
       {syncNotice && <p role="status" className="mb-6 text-sm text-slate-300">{syncNotice}</p>}
-      <section className="mb-8 rounded-xl border border-slate-700 p-5"><h2 className="mb-3 text-lg font-medium">Sources</h2><p className="mb-4 text-sm text-slate-400">Hiding a source removes it from views without deleting saved activity.</p><ul className="space-y-4">{integrations.map(item => <li key={item.source}><p className="font-medium capitalize">{item.source.replace('_', ' ')}</p>{item.status === 'requires_android_app' ? <p className="text-sm text-slate-400">Requires an Android companion app; not connected yet.</p> : <><div className="mt-1 flex gap-5 text-sm"><label><input type="checkbox" checked={item.enabled} disabled={busy} onChange={event => void updateIntegration(item.source, { enabled: event.target.checked })} className="mr-2" />Enabled</label><label><input type="checkbox" checked={item.visible} disabled={busy} onChange={event => void updateIntegration(item.source, { visible: event.target.checked })} className="mr-2" />Show in views</label></div>{item.lastSyncAt && <p className="mt-1 text-xs text-slate-400">Last synced: {new Date(item.lastSyncAt).toLocaleString()}</p>}{item.lastError && <p className="mt-1 text-xs text-amber-300">Last sync error: {item.lastError}</p>}{item.source === 'health_connect' && <button disabled={busy} onClick={() => void removeHealthData()} className="mt-2 text-sm text-rose-300 underline">Delete uploaded health data</button>}</>}</li>)}</ul></section>
+      <section className="mb-8 rounded-xl border border-slate-700 p-5"><h2 className="mb-3 text-lg font-medium">Sources</h2><p className="mb-4 text-sm text-slate-400">Hiding a source removes it from views without deleting saved activity.</p><ul className="space-y-4">{integrations.map(item => <li key={item.source}><p className="font-medium capitalize">{item.source.replace('_', ' ')}</p>{item.status === 'requires_android_app' ? <p className="text-sm text-slate-400">Requires an Android companion app; not connected yet.</p> : <><div className="mt-1 flex gap-5 text-sm"><label><input type="checkbox" checked={item.enabled} disabled={busy} onChange={event => void updateIntegration(item.source, { enabled: event.target.checked })} className="mr-2" />Enabled</label><label><input type="checkbox" checked={item.visible} disabled={busy} onChange={event => void updateIntegration(item.source, { visible: event.target.checked })} className="mr-2" />Show in views</label></div>{item.lastSyncAt && <p className="mt-1 text-xs text-slate-400">Last synced: {new Date(item.lastSyncAt).toLocaleString()}{olderThanDay(item.lastSyncAt) ? ' · more than a day ago' : ''}</p>}{item.lastError && <p className="mt-1 text-xs text-amber-300">Last sync error: {item.lastError}</p>}{item.source === 'health_connect' && <button disabled={busy} onClick={() => void removeHealthData()} className="mt-2 text-sm text-rose-300 underline">Delete uploaded health data</button>}</>}</li>)}</ul></section>
       <form onSubmit={event => void addManual(event)} className="mb-10 space-y-3 rounded-xl border border-slate-700 p-5">
         <h2 className="text-lg font-medium">Log an activity</h2>
         <fieldset disabled={busy || integrations.find(item => item.source === 'manual')?.enabled === false} className="space-y-3">
@@ -208,7 +213,7 @@ export default function App() {
       </section>}
       {view === 'week' && week && <section><h2 className="text-2xl font-medium">This week</h2><p className="mb-6 text-sm text-slate-400">Since Monday {week.weekStart} · {week.timezone}</p><p className="mb-5 text-xl">{week.eventCount} individual events</p>{week.partial && <p role="status" className="mb-5 text-amber-300">Only the first {week.limit} events are counted.</p>}
         {week.eventCount === 0 ? <p className="rounded-xl border border-slate-700 p-6">No individual events are available for this week yet.</p> : <><h3 className="mb-2 font-medium">Events by source</h3><ul className="mb-6">{Object.entries(week.eventsBySource).map(([source, count]) => <li key={source}>{source}: {count} events</li>)}</ul><h3 className="mb-2 font-medium">Events by day</h3><ul>{Object.entries(week.eventsByDay).map(([day, count]) => <li key={day}>{day}: {count} events</li>)}</ul></>}
-        {week.leetcode && <section className="mt-6 rounded-xl border border-slate-700 p-5"><h3 className="font-medium">LeetCode calendar</h3><p>{week.leetcode.calendarSubmissions} submissions this week · {week.leetcode.totalSolved} lifetime distinct problems solved</p>{week.leetcode.partialCalendar && <p className="text-sm text-amber-300">This week crosses a year boundary; the prior year's calendar is unavailable.</p>}<ul className="mt-2 text-sm text-slate-300">{Object.entries(week.leetcode.dailySubmissions).map(([day, count]) => <li key={day}>{day}: {count} submissions</li>)}</ul></section>}
+        {week.leetcode && <section className="mt-6 rounded-xl border border-slate-700 p-5"><h3 className="font-medium">LeetCode calendar</h3><p>{week.leetcode.calendarSubmissions} submissions this week · {week.leetcode.totalSolved} lifetime distinct problems solved</p><p className="text-xs text-slate-400">Last synced: {new Date(week.leetcode.syncedAt).toLocaleString()}</p>{week.leetcode.partialCalendar && <p className="text-sm text-amber-300">This week crosses a year boundary; the prior year's calendar is unavailable.</p>}<ul className="mt-2 text-sm text-slate-300">{Object.entries(week.leetcode.dailySubmissions).map(([day, count]) => <li key={day}>{day}: {count} submissions</li>)}</ul></section>}
         {week.healthConnectDays.length > 0 && <section className="mt-6 rounded-xl border border-slate-700 p-5"><h3 className="font-medium">Health Connect uploaded days</h3><p className="text-sm text-slate-400">Daily totals only. Today may be incomplete until you upload again.</p><ul className="mt-2 text-sm text-slate-300">{week.healthConnectDays.map(day => <li key={day.date}>{day.date}: {day.steps ?? 'No data'} steps · {day.distanceMeters ?? 'No data'} m · {day.activeCaloriesKcal ?? 'No data'} active kcal</li>)}</ul></section>}
       </section>}
     </>}

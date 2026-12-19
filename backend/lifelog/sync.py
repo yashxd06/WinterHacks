@@ -22,8 +22,16 @@ def sync_github(store, owner_id: str, username: str, fetcher=fetch_public_events
 def sync_leetcode(store, owner_id: str, username: str, fetcher=fetch_public_profile,
                   timezone_name: str = "Asia/Kolkata", now: datetime | None = None) -> dict:
     now = now or datetime.now(timezone.utc)
-    yesterday = (now.astimezone(ZoneInfo(timezone_name)).date() - timedelta(days=1)).isoformat()
-    profile = fetcher(username, int(yesterday[:4]))
+    today = now.astimezone(ZoneInfo(timezone_name)).date()
+    yesterday = (today - timedelta(days=1)).isoformat()
+    monday = today - timedelta(days=today.weekday())
+    profile = fetcher(username, today.year)
+    years = {today.year}
+    calendar = dict(profile["dailySubmissions"])
+    for prior_year in sorted({monday.year, (today - timedelta(days=1)).year} - {today.year}):
+        previous = fetcher(username, prior_year)
+        calendar.update(previous["dailySubmissions"])
+        years.add(prior_year)
     raw_events = profile["recentAccepted"]
     inserted = 0
     skipped = 0
@@ -34,9 +42,9 @@ def sync_leetcode(store, owner_id: str, username: str, fetcher=fetch_public_prof
             skipped += 1
             continue
         inserted += int(store.put_if_new(event))
-    store.save_leetcode_snapshot(owner_id, profile["totalSolved"], profile["dailySubmissions"],
-                                 now.isoformat().replace("+00:00", "Z"))
+    store.save_leetcode_snapshot(owner_id, profile["totalSolved"], calendar,
+                                 now.isoformat().replace("+00:00", "Z"), sorted(years))
     return {"fetchedRecentAccepted": len(raw_events), "inserted": inserted,
             "skippedInvalid": skipped, "totalSolved": profile["totalSolved"],
-            "yesterdaySubmissions": profile["dailySubmissions"].get(yesterday, 0),
+            "yesterdaySubmissions": calendar.get(yesterday, 0),
             "calendarDate": yesterday}

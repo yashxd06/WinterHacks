@@ -29,4 +29,5 @@ def leetcode_week(snapshot: dict | None, monday: str, today: str) -> dict | None
         day += timedelta(days=1)
     return {"calendarSubmissions": sum(daily.values()), "dailySubmissions": daily,
             "totalSolved": int(snapshot["totalSolved"]), "syncedAt": snapshot["syncedAt"],
-            "partialCalendar": start.year != end.year}
+            "partialCalendar": start.year != end.year and not {start.year, end.year}.issubset(
+                set(int(year) for year in snapshot.get("calendarYears", [])))}

@@ -49,7 +49,8 @@ The live health endpoint returns `200`, while unauthenticated personal routes re
 
 Source settings separate **enabled** (allows new syncs or manual entries) from **visible** (included in the views). Hiding a source keeps its stored history. The Health Connect APK reads three daily aggregates with the owner's permission, signs in through Cognito, and uploads only on a button press. Phone read and upload are verified. A current-day upload appears in the Today panel; it appears in Yesterday on the following day. Uploaded health totals can be deleted from the hosted source settings.
 
-This week counts individual GitHub and manual events separately from LeetCode calendar submissions and uploaded Health Connect daily totals. Today's health values may be partial until uploaded again. A week crossing New Year marks the LeetCode calendar as partial because the current snapshot does not include the prior year's calendar.
+This week counts individual GitHub and manual events separately from LeetCode calendar submissions and uploaded Health Connect daily totals. Today's health values may be partial until uploaded again. A LeetCode sync near New Year fetches the two calendar years needed by the current week; an older snapshot may still be marked partial until synced again.
+The app shows when views were last checked and when sources last synced. **Refresh data** rereads stored API data without triggering GitHub or LeetCode sync.
 
 ## Development approach
 

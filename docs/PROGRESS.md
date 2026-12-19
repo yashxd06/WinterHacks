@@ -42,6 +42,7 @@ Updated: 2026-12-19
 - Android version 0.2.0 uses Cognito authorization code with PKCE, manual upload, and in-memory tokens. Its manifest requests the three Health Connect read permissions and internet access. The Android build and phone upload succeeded. Repeat upload and deletion remain to be tested.
 - Verify Yesterday after a full day with uploaded Health Connect records. The source status and Today panel are confirmed working.
 - Phase 3 first slice is deployed and verified in the signed-in browser: This week includes LeetCode calendar submissions and dated Health Connect aggregates separately from individual event counts. The cross-year LeetCode calendar limitation is explicit. Local gate: 35 backend tests, frontend production build, and SAM build passed.
+- The next Phase 3 slice fixes New Year LeetCode snapshots by fetching the needed current and prior-year calendars, tests local midnight and Monday rollovers, and adds a Refresh data control with last-checked and stale-source labels. Local gate: 39 backend tests, frontend production build, and SAM build passed. The stack update reached `UPDATE_COMPLETE`, Amplify job 9 succeeded, and the hosted bundle contains the new controls. The New Year path is verified by synthetic boundary tests because the live date has not reached New Year; owner browser verification of refresh remains pending.
 - The owner-provided browser screenshot shows the corrected LeetCode Yesterday calendar count and lifetime solved total. Source settings also work in the browser.
 
 ## Temporary work order
