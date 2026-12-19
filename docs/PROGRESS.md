@@ -33,6 +33,7 @@ Updated: 2026-12-19
 - The owner confirmed the hosted Today panel displays the Health Connect upload from the Samsung S25.
 - The owner supplied signed-in screenshots showing two real manual reading activities: one on the previous day in Yesterday and both in This week's totals. The week shows four GitHub and two manual events, with the two manual events assigned to their respective local dates. This closes the Phase 2 two-source event gate.
 - The first Phase 3 weekly source update reached `UPDATE_COMPLETE`, and Amplify job 8 succeeded. An internal owner-scoped Lambda read returned the new LeetCode and Health Connect sections alongside individual events; no metric values were printed during the check. Owner screenshots confirm the hosted This week view shows the separate LeetCode calendar and dated Health Connect panels, alongside GitHub and manual event counts.
+- The owner supplied screenshots showing Refresh data updates the view's last-checked time after a successful request, while Yesterday and This week continue to render their source summaries.
 
 ## Pending verification
 
@@ -42,12 +43,14 @@ Updated: 2026-12-19
 - Android version 0.2.0 uses Cognito authorization code with PKCE, manual upload, and in-memory tokens. Its manifest requests the three Health Connect read permissions and internet access. The Android build and phone upload succeeded. Repeat upload and deletion remain to be tested.
 - Verify Yesterday after a full day with uploaded Health Connect records. The source status and Today panel are confirmed working.
 - Phase 3 first slice is deployed and verified in the signed-in browser: This week includes LeetCode calendar submissions and dated Health Connect aggregates separately from individual event counts. The cross-year LeetCode calendar limitation is explicit. Local gate: 35 backend tests, frontend production build, and SAM build passed.
-- The next Phase 3 slice fixes New Year LeetCode snapshots by fetching the needed current and prior-year calendars, tests local midnight and Monday rollovers, and adds a Refresh data control with last-checked and stale-source labels. Local gate: 39 backend tests, frontend production build, and SAM build passed. The stack update reached `UPDATE_COMPLETE`, Amplify job 9 succeeded, and the hosted bundle contains the new controls. The New Year path is verified by synthetic boundary tests because the live date has not reached New Year; owner browser verification of refresh remains pending.
+- The next Phase 3 slice fixes New Year LeetCode snapshots by fetching the needed current and prior-year calendars, tests local midnight and Monday rollovers, and adds a Refresh data control with last-checked and stale-source labels. Local gate: 39 backend tests, frontend production build, and SAM build passed. The stack update reached `UPDATE_COMPLETE`, Amplify job 9 succeeded, and owner screenshots verify refresh. The New Year path is verified by synthetic boundary tests because the live date has not reached New Year.
+- A small read-only API explorer for the authenticated Yesterday, week, source status, and current-day health GET routes builds locally. It uses the existing session and does not display the access token. Amplify job 10 succeeded, and the hosted bundle contains the explorer. Signed-in interaction remains to be verified by the owner.
 - The owner-provided browser screenshot shows the corrected LeetCode Yesterday calendar count and lifetime solved total. Source settings also work in the browser.
 
 ## Temporary work order
 
-1. Continue Phase 3 edge-case checks, API documentation, and data-state work. Manual update/delete and Health Connect repeat/delete verification remain follow-up tasks.
+1. Verify the read-only API explorer in the signed-in browser, then finish Phase 3 data-state and API checks.
+2. Manual update/delete and Health Connect repeat/delete verification remain follow-up tasks.
 3. Continue product and submission work in the four-phase plan.
 
 The API and frontend are deployed. Phase 1 and Phase 2 end-to-end gates are verified; Phase 3 is in progress.

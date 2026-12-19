@@ -37,4 +37,4 @@ GitHub and LeetCode syncs have a 60-second cooldown. An early retry returns `429
 - LeetCode public GraphQL is unofficial. Its calendar date may not align perfectly with the owner timezone, and its recent accepted list does not provide full submission history.
 - The web app shows when it last checked the API and when each source last synced. Use **Refresh data** after a new upload or calendar-day change; this reads saved data and does not trigger provider sync.
 - Health Connect data appears only after the Android app uploads it. An upload of Today appears in Yesterday on the following day. The API stores daily totals, not raw records or location.
-- The current API is single-owner. It has no public API explorer yet; this reference documents the implemented routes.
+- The current API is single-owner. The hosted app includes a read-only explorer for four GET routes after sign-in; it never displays the access token. This reference documents the full implemented route set.

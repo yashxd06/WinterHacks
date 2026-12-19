@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { User } from 'oidc-client-ts'
 import { auth } from './auth'
+import ApiExplorer from './ApiExplorer'
 
 type LifeEvent = { id: string; title: string; timestamp: string; type: string; source: string }
 type Feed = { date: string; timezone: string; events: LifeEvent[]; summary: { githubPublicEvents: number; leetcode: null | { calendarSubmissions: number; totalSolved: number; syncedAt: string }; healthConnect: null | { steps: number | null; distanceMeters: number | null; activeCaloriesKcal: number | null; syncedAt: string } } }
@@ -216,6 +217,7 @@ export default function App() {
         {week.leetcode && <section className="mt-6 rounded-xl border border-slate-700 p-5"><h3 className="font-medium">LeetCode calendar</h3><p>{week.leetcode.calendarSubmissions} submissions this week · {week.leetcode.totalSolved} lifetime distinct problems solved</p><p className="text-xs text-slate-400">Last synced: {new Date(week.leetcode.syncedAt).toLocaleString()}</p>{week.leetcode.partialCalendar && <p className="text-sm text-amber-300">This week crosses a year boundary; the prior year's calendar is unavailable.</p>}<ul className="mt-2 text-sm text-slate-300">{Object.entries(week.leetcode.dailySubmissions).map(([day, count]) => <li key={day}>{day}: {count} submissions</li>)}</ul></section>}
         {week.healthConnectDays.length > 0 && <section className="mt-6 rounded-xl border border-slate-700 p-5"><h3 className="font-medium">Health Connect uploaded days</h3><p className="text-sm text-slate-400">Daily totals only. Today may be incomplete until you upload again.</p><ul className="mt-2 text-sm text-slate-300">{week.healthConnectDays.map(day => <li key={day.date}>{day.date}: {day.steps ?? 'No data'} steps · {day.distanceMeters ?? 'No data'} m · {day.activeCaloriesKcal ?? 'No data'} active kcal</li>)}</ul></section>}
       </section>}
+      <ApiExplorer apiBase={apiBase} accessToken={user.access_token} />
     </>}
   </main>
 }
