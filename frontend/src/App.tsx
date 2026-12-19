@@ -4,7 +4,7 @@ import type { User } from 'oidc-client-ts'
 import { auth } from './auth'
 
 type LifeEvent = { id: string; title: string; timestamp: string; type: string; source: string }
-type Feed = { date: string; timezone: string; events: LifeEvent[]; summary: { githubPublicEvents: number; leetcode: null | { calendarSubmissions: number; totalSolved: number; syncedAt: string } } }
+type Feed = { date: string; timezone: string; events: LifeEvent[]; summary: { githubPublicEvents: number; leetcode: null | { calendarSubmissions: number; totalSolved: number; syncedAt: string }; healthConnect: null | { steps: number | null; distanceMeters: number | null; activeCaloriesKcal: number | null; syncedAt: string } } }
 type WeekStats = { weekStart: string; timezone: string; through: string; eventCount: number; eventsBySource: Record<string, number>; eventsByCategory: Record<string, number>; eventsByDay: Record<string, number>; partial: boolean; limit: number }
 type Integration = { source: string; connected: boolean; enabled: boolean; visible: boolean; status?: string; lastSyncAt: string | null; lastAttemptAt: string | null; lastError: string | null }
 const apiBase = import.meta.env.VITE_API_BASE_URL as string
@@ -108,6 +108,18 @@ export default function App() {
     } catch (reason) { setError(String(reason)); setBusy(false) }
   }
 
+  async function removeHealthData() {
+    if (!user || !window.confirm('Delete all uploaded Health Connect daily totals from LIFELOG?')) return
+    setBusy(true); setError('')
+    try {
+      const response = await fetch(`${apiBase}/api/v1/integrations/health-connect`, {
+        method: 'DELETE', headers: { Authorization: `Bearer ${user.access_token}` },
+      })
+      if (!response.ok) throw new Error(`Could not delete Health Connect data (${response.status})`)
+      await load(user)
+    } catch (reason) { setError(String(reason)); setBusy(false) }
+  }
+
   async function sync() {
     if (!user) return
     setBusy(true); setError(''); setSyncNotice('')
@@ -169,7 +181,7 @@ export default function App() {
     {!user ? <><button onClick={() => void auth.signinRedirect()} className="button">Sign in</button>{error && <p role="alert" className="mt-5 text-rose-300">{error}</p>}</> : <>
       <div className="mb-2 flex flex-wrap items-center gap-3"><button onClick={() => void sync()} disabled={busy || syncWaitSeconds > 0 || integrations.find(item => item.source === 'github')?.enabled === false} className="button">{syncWaitSeconds > 0 ? `GitHub in ${syncWaitSeconds}s` : 'Sync GitHub'}</button><button onClick={() => void syncLeetCode()} disabled={busy || leetcodeWaitSeconds > 0 || integrations.find(item => item.source === 'leetcode')?.enabled === false} className="button">{leetcodeWaitSeconds > 0 ? `LeetCode in ${leetcodeWaitSeconds}s` : 'Sync LeetCode'}</button><button onClick={() => void signOut()} className="text-sm text-slate-300 underline">Sign out</button></div>
       {syncNotice && <p role="status" className="mb-6 text-sm text-slate-300">{syncNotice}</p>}
-      <section className="mb-8 rounded-xl border border-slate-700 p-5"><h2 className="mb-3 text-lg font-medium">Sources</h2><p className="mb-4 text-sm text-slate-400">Hiding a source removes it from views without deleting saved activity.</p><ul className="space-y-4">{integrations.map(item => <li key={item.source}><p className="font-medium capitalize">{item.source.replace('_', ' ')}</p>{item.status === 'requires_android_app' ? <p className="text-sm text-slate-400">Requires an Android companion app; not connected yet.</p> : <><div className="mt-1 flex gap-5 text-sm"><label><input type="checkbox" checked={item.enabled} disabled={busy} onChange={event => void updateIntegration(item.source, { enabled: event.target.checked })} className="mr-2" />Enabled</label><label><input type="checkbox" checked={item.visible} disabled={busy} onChange={event => void updateIntegration(item.source, { visible: event.target.checked })} className="mr-2" />Show in views</label></div>{item.lastSyncAt && <p className="mt-1 text-xs text-slate-400">Last synced: {new Date(item.lastSyncAt).toLocaleString()}</p>}{item.lastError && <p className="mt-1 text-xs text-amber-300">Last sync error: {item.lastError}</p>}</>}</li>)}</ul></section>
+      <section className="mb-8 rounded-xl border border-slate-700 p-5"><h2 className="mb-3 text-lg font-medium">Sources</h2><p className="mb-4 text-sm text-slate-400">Hiding a source removes it from views without deleting saved activity.</p><ul className="space-y-4">{integrations.map(item => <li key={item.source}><p className="font-medium capitalize">{item.source.replace('_', ' ')}</p>{item.status === 'requires_android_app' ? <p className="text-sm text-slate-400">Requires an Android companion app; not connected yet.</p> : <><div className="mt-1 flex gap-5 text-sm"><label><input type="checkbox" checked={item.enabled} disabled={busy} onChange={event => void updateIntegration(item.source, { enabled: event.target.checked })} className="mr-2" />Enabled</label><label><input type="checkbox" checked={item.visible} disabled={busy} onChange={event => void updateIntegration(item.source, { visible: event.target.checked })} className="mr-2" />Show in views</label></div>{item.lastSyncAt && <p className="mt-1 text-xs text-slate-400">Last synced: {new Date(item.lastSyncAt).toLocaleString()}</p>}{item.lastError && <p className="mt-1 text-xs text-amber-300">Last sync error: {item.lastError}</p>}{item.source === 'health_connect' && <button disabled={busy} onClick={() => void removeHealthData()} className="mt-2 text-sm text-rose-300 underline">Delete uploaded health data</button>}</>}</li>)}</ul></section>
       <form onSubmit={event => void addManual(event)} className="mb-10 space-y-3 rounded-xl border border-slate-700 p-5">
         <h2 className="text-lg font-medium">Log an activity</h2>
         <fieldset disabled={busy || integrations.find(item => item.source === 'manual')?.enabled === false} className="space-y-3">
@@ -183,7 +195,7 @@ export default function App() {
       {error && <p role="alert" className="mb-6 text-rose-300">{error}</p>}
       <nav aria-label="Activity views" className="mb-6 flex gap-4"><button className={view === 'yesterday' ? 'font-semibold text-sky-300' : 'text-slate-300'} onClick={() => setView('yesterday')}>Yesterday</button><button className={view === 'week' ? 'font-semibold text-sky-300' : 'text-slate-300'} onClick={() => setView('week')}>This week</button></nav>
       {view === 'yesterday' && feed && <section><h2 className="text-2xl font-medium">{feed.date}</h2><p className="mb-3 text-sm text-slate-400">{feed.timezone} · GitHub events and manual activity</p>
-        <div className="mb-6 rounded-xl border border-slate-700 p-5"><p>GitHub: {feed.summary.githubPublicEvents} public events</p><p>LeetCode: {integrations.find(item => item.source === 'leetcode')?.visible === false ? 'hidden' : feed.summary.leetcode ? `${feed.summary.leetcode.calendarSubmissions} calendar submissions` : 'sync to see submissions'}</p>{feed.summary.leetcode && <p>LeetCode total: {feed.summary.leetcode.totalSolved} distinct problems solved</p>}<p className="mt-2 text-xs text-slate-400">LeetCode daily counts use its calendar date and include all submissions, not only accepted ones.</p></div>
+        <div className="mb-6 rounded-xl border border-slate-700 p-5"><p>GitHub: {feed.summary.githubPublicEvents} public events</p><p>LeetCode: {integrations.find(item => item.source === 'leetcode')?.visible === false ? 'hidden' : feed.summary.leetcode ? `${feed.summary.leetcode.calendarSubmissions} calendar submissions` : 'sync to see submissions'}</p>{feed.summary.leetcode && <p>LeetCode total: {feed.summary.leetcode.totalSolved} distinct problems solved</p>}{feed.summary.healthConnect && <p>Health Connect: {feed.summary.healthConnect.steps ?? 'No data'} steps · {feed.summary.healthConnect.distanceMeters ?? 'No data'} m · {feed.summary.healthConnect.activeCaloriesKcal ?? 'No data'} active kcal</p>}<p className="mt-2 text-xs text-slate-400">LeetCode daily counts use its calendar date and include all submissions, not only accepted ones.</p></div>
         {feed.events.length === 0 ? <p className="rounded-xl border border-slate-700 p-6">No individual events are available for yesterday. LeetCode calendar counts appear above; GitHub public activity can appear with a delay.</p> :
           <ol className="space-y-3">{feed.events.map(item => <li key={item.id} className="rounded-xl border border-slate-700 bg-slate-900 p-5"><p className="font-medium">{item.title}</p><p className="mt-2 text-sm text-slate-400">{new Date(item.timestamp).toLocaleTimeString('en-IN', { timeZone: feed.timezone, hour: '2-digit', minute: '2-digit' })} · {item.source} · {item.type}</p></li>)}</ol>}
       </section>}

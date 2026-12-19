@@ -297,6 +297,7 @@ def test_yesterday_summary_keeps_github_events_separate_from_leetcode_calendar(m
                     {"source": "manual", "timestamp": "2026-12-17T13:00:00Z"}]
         def get_leetcode_snapshot(self, owner_id):
             return {"totalSolved": 331, "dailySubmissions": {"2026-12-17": 1}, "syncedAt": "2026-12-18T12:00:00Z"}
+        def get_health_day(self, owner_id, day): return None
     monkeypatch.setenv("OWNER_SUB", "owner")
     monkeypatch.setenv("EVENTS_TABLE", "test-table")
     monkeypatch.setattr(api.boto3, "resource", lambda service: Resource())
@@ -319,7 +320,7 @@ def test_source_visibility_preserves_history_and_disabled_sync_is_blocked(monkey
     import importlib
     import json
     api = importlib.import_module("lifelog.handler")
-    state = {"github": {}, "leetcode": {}, "manual": {}}
+    state = {"github": {}, "leetcode": {}, "manual": {}, "health_connect": {}}
     saved = [{"source": "github", "timestamp": "2026-12-17T12:00:00Z"}]
     class Resource:
         def Table(self, name): return object()
@@ -330,6 +331,7 @@ def test_source_visibility_preserves_history_and_disabled_sync_is_blocked(monkey
             return state[source]
         def list_between(self, owner_id, start, end): return saved
         def get_leetcode_snapshot(self, owner_id): return None
+        def get_health_day(self, owner_id, day): return None
         def try_start_sync(self, *args): pytest.fail("disabled source must not sync")
     monkeypatch.setenv("OWNER_SUB", "owner")
     monkeypatch.setenv("EVENTS_TABLE", "test-table")
@@ -369,3 +371,76 @@ def test_integrations_endpoint_marks_health_connect_unavailable(monkeypatch):
     assert result[0]["lastSyncAt"] == "2026-12-18T12:00:00Z"
     assert result[-1]["connected"] is False
     assert result[-1]["enabled"] is False
+
+
+def test_health_day_validation_and_owner_scoped_upsert(monkeypatch):
+    import importlib
+    import json
+    from lifelog.health_connect import validate_daily_aggregate
+    api = importlib.import_module("lifelog.handler")
+    day = datetime.now().astimezone().date().isoformat()
+    payload = {"steps": 100, "distanceMeters": 50.25, "activeCaloriesKcal": None}
+    assert validate_daily_aggregate(day, payload, "Asia/Kolkata")["steps"] == 100
+    for invalid in (payload | {"steps": -1}, payload | {"steps": True},
+                    payload | {"distanceMeters": -1}, payload | {"unexpected": 1},
+                    {"steps": None, "distanceMeters": None, "activeCaloriesKcal": None}):
+        with pytest.raises(ValueError):
+            validate_daily_aggregate(day, invalid, "Asia/Kolkata")
+    writes = {}
+    class Resource:
+        def Table(self, name): return object()
+    class Store:
+        def save_health_day(self, owner_id, aggregate, synced_at):
+            writes[(owner_id, aggregate["date"])] = aggregate | {"syncedAt": synced_at}
+        def get_health_day(self, owner_id, date): return writes.get((owner_id, date))
+        def get_integration(self, owner_id, source): return {}
+        def update_integration(self, owner_id, source, changes): return changes
+        def record_sync(self, owner_id, source, synced_at): pass
+    monkeypatch.setenv("OWNER_SUB", "owner")
+    monkeypatch.setenv("EVENTS_TABLE", "test-table")
+    monkeypatch.setattr(api.boto3, "resource", lambda service: Resource())
+    monkeypatch.setattr(api, "EventStore", lambda table: Store())
+    request = {"routeKey": "PUT /api/v1/integrations/health-connect/days/{day}",
+               "pathParameters": {"day": day}, "body": json.dumps(payload),
+               "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "other"}}}}}
+    assert api.handler(request, None)["statusCode"] == 403
+    request["requestContext"]["authorizer"]["jwt"]["claims"]["sub"] = "owner"
+    assert api.handler(request, None)["statusCode"] == 200
+    assert api.handler(request, None)["statusCode"] == 200
+    assert len(writes) == 1
+    assert writes[("owner", day)]["steps"] == 100
+
+
+def test_health_visibility_and_delete_are_owner_scoped(monkeypatch):
+    import importlib
+    import json
+    api = importlib.import_module("lifelog.handler")
+    state = {"lastSuccessAt": "2026-12-18T12:00:00Z", "enabled": True, "visible": False}
+    deleted = []
+    class Resource:
+        def Table(self, name): return object()
+    class Store:
+        def get_integration(self, owner_id, source): return state if source == "health_connect" else {}
+        def get_health_day(self, owner_id, day):
+            return {"date": day, "timezone": "Asia/Kolkata", "steps": 100,
+                    "distanceMeters": 50, "activeCaloriesKcal": 10, "syncedAt": "2026-12-18T12:00:00Z"}
+        def list_between(self, owner_id, start, end): return []
+        def get_leetcode_snapshot(self, owner_id): return None
+        def delete_health_data(self, owner_id): deleted.append(owner_id)
+    monkeypatch.setenv("OWNER_SUB", "owner")
+    monkeypatch.setenv("EVENTS_TABLE", "test-table")
+    monkeypatch.setattr(api.boto3, "resource", lambda service: Resource())
+    monkeypatch.setattr(api, "EventStore", lambda table: Store())
+    monkeypatch.setattr(api, "yesterday_window", lambda now, zone: ("2026-12-18", None, None))
+    request = {"routeKey": "GET /api/v1/feed/yesterday",
+               "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "owner"}}}}}
+    assert json.loads(api.handler(request, None)["body"])["summary"]["healthConnect"] is None
+    state["visible"] = True
+    assert json.loads(api.handler(request, None)["body"])["summary"]["healthConnect"]["steps"] == 100
+    request["routeKey"] = "DELETE /api/v1/integrations/health-connect"
+    request["requestContext"]["authorizer"]["jwt"]["claims"]["sub"] = "other"
+    assert api.handler(request, None)["statusCode"] == 403
+    assert deleted == []
+    request["requestContext"]["authorizer"]["jwt"]["claims"]["sub"] = "owner"
+    assert api.handler(request, None)["statusCode"] == 200
+    assert deleted == ["owner"]

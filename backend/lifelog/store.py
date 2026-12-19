@@ -38,7 +38,7 @@ class EventStore:
             raise
 
     def get_integration(self, owner_id: str, source: str) -> dict:
-        return self.table.get_item(Key={"PK": f"OWNER#{owner_id}", "SK": f"INTEGRATION#{source}"}).get("Item", {})
+        return self.table.get_item(Key={"PK": f"OWNER#{owner_id}", "SK": f"INTEGRATION#{source}"}, ConsistentRead=True).get("Item", {})
 
     def update_integration(self, owner_id: str, source: str, values: dict[str, bool]) -> dict:
         names = {f"#{key}": key for key in values}
@@ -68,6 +68,27 @@ class EventStore:
 
     def get_leetcode_snapshot(self, owner_id: str) -> dict | None:
         return self.table.get_item(Key={"PK": f"OWNER#{owner_id}", "SK": "SNAPSHOT#leetcode"}).get("Item")
+
+    def save_health_day(self, owner_id: str, aggregate: dict, synced_at: str) -> None:
+        self.table.put_item(Item={"PK": f"OWNER#{owner_id}", "SK": f"HEALTH#{aggregate['date']}",
+                                  **aggregate, "syncedAt": synced_at})
+
+    def get_health_day(self, owner_id: str, day: str) -> dict | None:
+        return self.table.get_item(Key={"PK": f"OWNER#{owner_id}", "SK": f"HEALTH#{day}"}, ConsistentRead=True).get("Item")
+
+    def delete_health_data(self, owner_id: str) -> None:
+        from boto3.dynamodb.conditions import Key
+
+        query = {"KeyConditionExpression": Key("PK").eq(f"OWNER#{owner_id}") & Key("SK").begins_with("HEALTH#"),
+                 "ProjectionExpression": "PK, SK"}
+        while True:
+            result = self.table.query(**query)
+            for item in result.get("Items", []):
+                self.table.delete_item(Key=item)
+            if "LastEvaluatedKey" not in result:
+                break
+            query["ExclusiveStartKey"] = result["LastEvaluatedKey"]
+        self.table.delete_item(Key={"PK": f"OWNER#{owner_id}", "SK": "INTEGRATION#health_connect"})
 
     def list_between(self, owner_id: str, start: datetime, end: datetime, limit: int = 100) -> list[dict]:
         from boto3.dynamodb.conditions import Key

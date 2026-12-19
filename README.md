@@ -6,7 +6,7 @@ LIFELOG is a personal-first data API and reflection app built for **AWS Winter H
 
 Instead of passively scrolling through strangers' updates on winter evenings, revisit your own progress. This is the product's motivation, not a claim of clinically proven behavior change.
 
-> **Status:** The API stack and [hosted app](https://main.d17pglftx3zvyo.amplifyapp.com/) are deployed in `ap-southeast-2`. GitHub and LeetCode syncs, source settings routes, and the hosted settings UI are deployed. The corrected LeetCode sync returned 331 lifetime distinct solves and 1 calendar submission for 2026-12-17. Health Connect is planned for a Samsung S25 companion app and is not connected yet. The Phase 1 real-event frontend check remains open. See [progress](docs/PROGRESS.md).
+> **Status:** The API stack and [hosted app](https://main.d17pglftx3zvyo.amplifyapp.com/) are deployed in `ap-southeast-2`. GitHub and LeetCode syncs and source settings are live. The Samsung S25 companion has read real Health Connect aggregates; the authenticated manual upload path is deployed, but the phone-to-AWS test is pending, so Health Connect is not yet confirmed connected. See [progress](docs/PROGRESS.md).
 
 ## Planned MVP
 
@@ -40,11 +40,13 @@ POST /api/v1/integrations/github/sync  # deployed; internal Lambda sync verified
 POST /api/v1/integrations/leetcode/sync # deployed; recent public accepted submissions only
 PATCH /api/v1/integrations/{source}     # deployed; enabled/visible for GitHub, LeetCode, manual
 POST /api/v1/events                    # deployed; authenticated browser path pending verification
+PUT  /api/v1/integrations/health-connect/days/{day} # deployed; phone test pending
+DELETE /api/v1/integrations/health-connect           # deployed; deletes uploaded daily totals
 ```
 
 The live health endpoint returns `200`, while unauthenticated personal routes return `401`. Personal data routes require Cognito JWT authentication and an owner ID check in Lambda. LeetCode's public, unofficial GraphQL profile exposes a lifetime distinct-problems-solved total and a calendar of daily **submissions**. Daily submissions include accepted and other attempts; they are not daily distinct problems solved. Its recent accepted submission list currently returns empty for this profile despite calendar activity, so LIFELOG cannot show individual LeetCode submissions from that list.
 
-Source settings separate **enabled** (allows new syncs or manual entries) from **visible** (included in the views). Hiding a source keeps its stored history. A read-only Health Connect companion APK now builds locally, but its permissions and metrics have not been tested on the phone; the hosted app continues to show Health Connect as unconnected.
+Source settings separate **enabled** (allows new syncs or manual entries) from **visible** (included in the views). Hiding a source keeps its stored history. The Health Connect APK reads three daily aggregates with the owner's permission, signs in through Cognito, and uploads only on a button press. The phone read is verified; sign-in and upload still require an on-device test. Uploaded health totals can be deleted from the hosted source settings.
 
 ## Development approach
 

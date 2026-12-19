@@ -23,6 +23,10 @@ Parameters:
   CallbackUrl:
     Type: String
     Description: Exact frontend callback URL
+  AndroidCallbackUrl:
+    Type: String
+    Default: dev.lifelog.health:/oauth2redirect
+    Description: Exact Android custom-scheme callback URL
 Resources:
   EventsTable:
     Type: AWS::DynamoDB::Table
@@ -71,6 +75,7 @@ Resources:
         - email
       CallbackURLs:
         - !Ref CallbackUrl
+        - !Ref AndroidCallbackUrl
       LogoutURLs:
         - !Ref CallbackUrl
       SupportedIdentityProviders:
@@ -87,6 +92,8 @@ Resources:
           - GET
           - POST
           - PATCH
+          - PUT
+          - DELETE
         AllowHeaders:
           - Authorization
           - Content-Type
@@ -123,6 +130,7 @@ Resources:
                 - dynamodb:PutItem
                 - dynamodb:Query
                 - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
               Resource: !GetAtt EventsTable.Arn
       Events:
         Integrations:
@@ -167,6 +175,18 @@ Resources:
             ApiId: !Ref Api
             Path: /api/v1/events
             Method: POST
+        UploadHealthDay:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /api/v1/integrations/health-connect/days/{day}
+            Method: PUT
+        DeleteHealthData:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /api/v1/integrations/health-connect
+            Method: DELETE
         Health:
           Type: HttpApi
           Properties:

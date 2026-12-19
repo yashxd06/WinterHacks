@@ -7,6 +7,7 @@ import boto3
 
 from .dates import week_window, yesterday_window
 from .github import GitHubError
+from .health_connect import health_settings, public_aggregate, validate_daily_aggregate
 from .integrations import SOURCES, settings_for, validate_patch
 from .leetcode import LeetCodeError
 from .manual import create_manual_event
@@ -29,20 +30,39 @@ def handler(event, context):
     store = EventStore(boto3.resource("dynamodb").Table(os.environ["EVENTS_TABLE"]))
     if route == "GET /api/v1/integrations":
         integrations = [settings_for(source, store.get_integration(claims["sub"], source)) for source in SOURCES]
-        integrations.append({"source": "health_connect", "connected": False, "enabled": False,
-                             "visible": False, "status": "requires_android_app", "lastSyncAt": None,
-                             "lastAttemptAt": None, "lastError": None})
+        integrations.append(health_settings(store.get_integration(claims["sub"], "health_connect")))
         return reply(200, {"integrations": integrations})
+    if route == "PUT /api/v1/integrations/health-connect/days/{day}":
+        health_state = health_settings(store.get_integration(claims["sub"], "health_connect"))
+        if health_state["connected"] and not health_state["enabled"]:
+            return reply(409, {"error": "source_disabled"})
+        day = (event.get("pathParameters") or {}).get("day", "")
+        try:
+            aggregate = validate_daily_aggregate(day, json.loads(event.get("body") or ""),
+                                                 os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata"))
+        except (json.JSONDecodeError, ValueError) as exc:
+            return reply(400, {"error": str(exc)})
+        synced_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        store.save_health_day(claims["sub"], aggregate, synced_at)
+        if not health_state["connected"]:
+            store.update_integration(claims["sub"], "health_connect", {"enabled": True, "visible": True})
+        store.record_sync(claims["sub"], "health_connect", synced_at)
+        return reply(200, {"aggregate": public_aggregate(aggregate | {"syncedAt": synced_at})})
+    if route == "DELETE /api/v1/integrations/health-connect":
+        store.delete_health_data(claims["sub"])
+        return reply(200, {"deleted": True})
     if route == "PATCH /api/v1/integrations/{source}":
         source = (event.get("pathParameters") or {}).get("source", "")
-        if source not in SOURCES:
+        if source not in SOURCES and source != "health_connect":
             return reply(404, {"error": "unsupported_source"})
+        if source == "health_connect" and not health_settings(store.get_integration(claims["sub"], source))["connected"]:
+            return reply(409, {"error": "source_not_connected"})
         try:
             changes = validate_patch(json.loads(event.get("body") or ""))
         except (json.JSONDecodeError, ValueError) as exc:
             return reply(400, {"error": str(exc)})
         stored = store.update_integration(claims["sub"], source, changes)
-        return reply(200, {"integration": settings_for(source, stored)})
+        return reply(200, {"integration": health_settings(stored) if source == "health_connect" else settings_for(source, stored)})
     if route == "GET /api/v1/feed/yesterday":
         day, start, end = yesterday_window(datetime.now(timezone.utc), os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata"))
         visible = {source for source in SOURCES
@@ -54,10 +74,12 @@ def handler(event, context):
             "calendarSubmissions": int(snapshot.get("dailySubmissions", {}).get(day, 0)),
             "totalSolved": int(snapshot["totalSolved"]), "syncedAt": snapshot["syncedAt"],
         }
+        health_state = health_settings(store.get_integration(claims["sub"], "health_connect"))
+        health = public_aggregate(store.get_health_day(claims["sub"], day)) if health_state["visible"] else None
         return reply(200, {"date": day, "timezone": os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata"),
                            "events": events, "limit": 100,
                            "summary": {"githubPublicEvents": sum(item["source"] == "github" for item in events),
-                                       "leetcode": leetcode}})
+                                       "leetcode": leetcode, "healthConnect": health}})
     if route == "GET /api/v1/stats/week":
         zone = os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata")
         week_start, start, end = week_window(datetime.now(timezone.utc), zone)

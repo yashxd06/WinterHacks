@@ -1,13 +1,13 @@
 # LIFELOG Health companion
 
-This first Android milestone reads yesterday's steps, distance, and **active calories burned** from Health Connect on the phone. It does not upload health data, authenticate with AWS, run in the background, or change the hosted LIFELOG app.
+The companion reads daily steps, distance, and **active calories burned** from Health Connect. Version 0.2.0 adds manual upload to the owner's authenticated LIFELOG API. It does not run in the background or send data until **Upload yesterday** or **Upload today so far** is tapped.
 
-The app requests only `READ_STEPS`, `READ_DISTANCE`, and `READ_ACTIVE_CALORIES_BURNED`. Each metric is aggregated for the `Asia/Kolkata` calendar day using Health Connect. Missing data and denied permissions remain distinct from a measured zero. The privacy rationale is available from Health Connect's permission screen.
+The app requests only `READ_STEPS`, `READ_DISTANCE`, `READ_ACTIVE_CALORIES_BURNED`, and network access. Each metric is aggregated for the `Asia/Kolkata` calendar day using Health Connect. Missing data and denied permissions remain distinct from a measured zero. Sign-in uses the existing Cognito public client with authorization code and PKCE through the device browser. Tokens are held in memory and are never included in the APK or logs. The privacy rationale is available from Health Connect's permission screen.
 
 ## Build and device check
 
 The project uses Java 17, Gradle 8.11.1, Android Gradle Plugin 8.10.1, Android SDK 36, and the stable Health Connect client 1.1.0. From `android/`, run `gradlew.bat :app:assembleDebug` after installing the SDK. The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk` and is ignored by Git.
 
-On the Samsung S25, install the debug APK, open LIFELOG Health, grant the three Health Connect permissions, and tap **Read yesterday**. If yesterday is empty, tap **Read today (diagnostic)** after the phone has recorded some movement. Compare each displayed value with Health Connect's underlying records for that day. An empty value is possible if no app or device has written that metric to Health Connect. Samsung Health's permission to **write** to Health Connect is separate from LIFELOG's read permission. The app contains no mock health values.
+On the Samsung S25, install the debug APK, open LIFELOG Health, grant the three Health Connect permissions, and tap **Read yesterday** or **Read today**. The owner has verified real Today aggregates. Sign in to LIFELOG in the app, then tap the Upload button for the day you choose. The app refuses to upload an entirely empty day. A repeat upload replaces that day's totals. Today's partial values will appear in Yesterday only on the following day. Delete uploaded totals from the LIFELOG web app's Health Connect source settings.
 
-Only after this real device read works should we add Cognito sign-in and a daily aggregate upload route. See [the integration plan](../docs/HEALTH_CONNECT_PLAN.md).
+The real phone sign-in and upload test is still pending. See [the integration plan](../docs/HEALTH_CONNECT_PLAN.md).
