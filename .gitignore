@@ -10,3 +10,7 @@ __pycache__/
 samconfig.toml
 *.pyc
 *.tsbuildinfo
+.tools/
+android/.gradle/
+android/**/build/
+android/local.properties

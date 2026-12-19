@@ -34,7 +34,8 @@ Updated: 2026-12-19
 
 - Verify the corrected LeetCode counts in an authenticated browser session. Manual activity creation through the hosted frontend remains unverified. Browser automation was unavailable on this Windows session.
 - Source settings were checked in the signed-in browser by the owner. Health Connect permission availability and actual metrics still need device verification.
-- The owner confirmed the source settings browser check and provided Samsung S25 details: One UI 9.0, Android 17. The current Windows PC has Java 17 but no Android Studio, SDK, Gradle, or ADB. The first Health Connect milestone and its exact data contract are documented in [HEALTH_CONNECT_PLAN.md](HEALTH_CONNECT_PLAN.md); no health data path is implemented yet.
+- The owner confirmed the source settings browser check and provided Samsung S25 details: One UI 9.0, Android 17. The first Health Connect milestone and its exact data contract are documented in [HEALTH_CONNECT_PLAN.md](HEALTH_CONNECT_PLAN.md). The Android app has no AWS upload path yet.
+- The Android SDK command-line tools, API 36 platform, build tools, ADB, and Gradle 8.11.1 were installed under ignored workspace `.tools/` from checksum-verified official archives. A minimal Kotlin Health Connect companion built successfully (`:app:assembleDebug`). The debug APK is 11.36 MB and its manifest requests only `READ_STEPS`, `READ_DISTANCE`, and `READ_ACTIVE_CALORIES_BURNED`; it has no network permission or upload path. ADB found no connected device, so real phone permissions and values remain unverified.
 - No current GitHub event exists for yesterday or this week. Do not fabricate one to satisfy the demo; use a real later event or clearly labeled manual activity to demonstrate the views.
 - Only then close the Phase 1 gate and describe the application as live.
 

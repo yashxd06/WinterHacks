@@ -1,6 +1,6 @@
 # Health Connect companion plan
 
-Status: planned, not implemented. Test device: Samsung S25, One UI 9.0, Android 17. The owner confirmed a companion APK can be installed.
+Status: first on-device read milestone built locally, not yet tested on the phone. Test device: Samsung S25, One UI 9.0, Android 17. The owner confirmed a companion APK can be installed.
 
 ## Why an Android app is required
 
@@ -20,10 +20,10 @@ Use Health Connect's aggregate API, which handles overlapping activity sources b
 
 ## Incremental implementation
 
-1. Install Android Studio, Android SDK, Gradle wrapper, and ADB; they are absent from the current Windows setup. Create a minimal Kotlin Android app under `android/` with no UI framework beyond the Android SDK. Build a debug APK and install it on the S25.
+1. Install the Android SDK command-line tools, Gradle wrapper, and ADB. Create a minimal Kotlin Android app under `android/` with one read-only screen. **Completed locally:** the debug APK builds and requests only the three Health Connect read permissions. The toolchain is in ignored `.tools/`; no phone is currently connected over ADB.
 2. Request only the three read permissions. Show availability, granted permissions, and yesterday's three aggregate values on the device. Verify actual records and day boundaries on the S25 before adding network upload. The app must handle denied permissions and missing data.
 3. Add Cognito authorization code with PKCE for the existing owner. Register an Android callback URL on the existing Cognito app client; keep tokens out of the APK, Git, logs, and web frontend. Use a short-lived access token for API calls. Do not add a new AWS resource without owner approval.
 4. Add a JWT-protected, owner-scoped upload endpoint in the existing API and table. Accept one dated aggregate with explicit units and optional metrics, validate the date and ranges, and replace the same owner's day on repeat uploads. Store only daily totals and sync status. Do not treat the aggregate as an individual `LifeEvent`.
 5. Surface yesterday's health totals in the authenticated API and basic web UI. Verify a real phone read, an authenticated upload, an idempotent repeat, and the hosted Yesterday view. Only then mark Health Connect connected. Add a disconnect/delete path for these records before calling the integration complete.
 
-No background sync is needed for the first device milestone; a manual on-device sync keeps the behavior visible and testable. Android Studio installation and device testing are the next blockers. Current source settings intentionally show Health Connect as unconnected.
+No background sync is needed for the first device milestone; a manual on-device read keeps the behavior visible and testable. Real device permission and aggregate testing are the next blockers. Current source settings intentionally show Health Connect as unconnected.

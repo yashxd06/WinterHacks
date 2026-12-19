@@ -44,7 +44,7 @@ POST /api/v1/events                    # deployed; authenticated browser path pe
 
 The live health endpoint returns `200`, while unauthenticated personal routes return `401`. Personal data routes require Cognito JWT authentication and an owner ID check in Lambda. LeetCode's public, unofficial GraphQL profile exposes a lifetime distinct-problems-solved total and a calendar of daily **submissions**. Daily submissions include accepted and other attempts; they are not daily distinct problems solved. Its recent accepted submission list currently returns empty for this profile despite calendar activity, so LIFELOG cannot show individual LeetCode submissions from that list.
 
-Source settings separate **enabled** (allows new syncs or manual entries) from **visible** (included in the views). Hiding a source keeps its stored history. Health Connect is shown as unavailable until an Android companion app is installed and granted the needed permissions.
+Source settings separate **enabled** (allows new syncs or manual entries) from **visible** (included in the views). Hiding a source keeps its stored history. A read-only Health Connect companion APK now builds locally, but its permissions and metrics have not been tested on the phone; the hosted app continues to show Health Connect as unconnected.
 
 ## Development approach
 
