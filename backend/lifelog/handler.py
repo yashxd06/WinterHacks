@@ -74,8 +74,8 @@ def handler(event, context):
         day, start, end = yesterday_window(datetime.now(timezone.utc), os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata"))
         visible = {source for source in SOURCES
                    if settings_for(source, store.get_integration(claims["sub"], source))["visible"]}
-        events = [item for item in store.list_between(claims["sub"], start, end)
-                  if item["source"] in visible]
+        matching = store.list_between(claims["sub"], start, end, limit=101, visible_sources=visible)
+        events = matching[:100]
         snapshot = store.get_leetcode_snapshot(claims["sub"]) if "leetcode" in visible else None
         leetcode = None if snapshot is None else {
             "calendarSubmissions": int(snapshot.get("dailySubmissions", {}).get(day, 0)),
@@ -84,7 +84,7 @@ def handler(event, context):
         health_state = health_settings(store.get_integration(claims["sub"], "health_connect"))
         health = public_aggregate(store.get_health_day(claims["sub"], day)) if health_state["visible"] else None
         return reply(200, {"date": day, "timezone": os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata"),
-                           "events": events, "limit": 100,
+                           "events": events, "limit": 100, "partial": len(matching) > 100,
                            "summary": {"githubPublicEvents": sum(item["source"] == "github" for item in events),
                                        "leetcode": leetcode, "healthConnect": health}})
     if route == "GET /api/v1/stats/week":
@@ -94,8 +94,7 @@ def handler(event, context):
         today = now.astimezone(ZoneInfo(zone)).date().isoformat()
         visible = {source for source in SOURCES
                    if settings_for(source, store.get_integration(claims["sub"], source))["visible"]}
-        events = [item for item in store.list_between(claims["sub"], start, end, limit=1001)
-                  if item["source"] in visible]
+        events = store.list_between(claims["sub"], start, end, limit=1001, visible_sources=visible)
         leetcode = leetcode_week(store.get_leetcode_snapshot(claims["sub"]) if "leetcode" in visible else None,
                                  week_start, today)
         health_visible = health_settings(store.get_integration(claims["sub"], "health_connect"))["visible"]

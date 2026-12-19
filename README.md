@@ -51,6 +51,7 @@ Source settings separate **enabled** (allows new syncs or manual entries) from *
 
 This week counts individual GitHub and manual events separately from LeetCode calendar submissions and uploaded Health Connect daily totals. Today's health values may be partial until uploaded again. A LeetCode sync near New Year fetches the two calendar years needed by the current week; an older snapshot may still be marked partial until synced again.
 The app shows when views were last checked and when sources last synced. **Refresh data** rereads stored API data without triggering GitHub or LeetCode sync.
+Yesterday shows at most 100 visible individual events and warns when more exist; This week shows at most 1,000. Their event counts cover only returned events when marked partial.
 The authenticated site also provides a read-only API explorer for its core GET routes; the access token stays within the existing sign-in session and is not displayed.
 
 ## Development approach

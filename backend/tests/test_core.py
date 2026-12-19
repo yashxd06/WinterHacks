@@ -100,6 +100,25 @@ def test_week_counts_events_by_local_day_and_source():
     assert result["eventsByDay"] == {"2026-12-16": 1, "2026-12-17": 1}
 
 
+def test_event_store_fills_visible_limit_across_hidden_pages():
+    from lifelog.store import EventStore
+    calls = []
+    class Table:
+        def query(self, **kwargs):
+            calls.append(kwargs)
+            if len(calls) == 1:
+                return {"Items": [{"source": "manual", "timestamp": "2026-12-18T01:00:00Z"},
+                                  {"source": "github", "timestamp": "2026-12-18T02:00:00Z"}],
+                        "LastEvaluatedKey": {"PK": "owner", "SK": "page1"}}
+            return {"Items": [{"source": "github", "timestamp": "2026-12-18T03:00:00Z"}]}
+    events = EventStore(Table()).list_between(
+        "owner", datetime(2026, 12, 18, tzinfo=timezone.utc),
+        datetime(2026, 12, 19, tzinfo=timezone.utc), limit=2, visible_sources={"github"})
+    assert [item["timestamp"] for item in events] == ["2026-12-18T02:00:00Z", "2026-12-18T03:00:00Z"]
+    assert len(calls) == 2
+    assert calls[1]["Limit"] == 1
+
+
 def test_leetcode_week_keeps_calendar_submissions_separate_from_events():
     snapshot = {"totalSolved": 10, "syncedAt": "2026-12-19T12:00:00Z",
                 "dailySubmissions": {"2026-12-14": 2, "2026-12-17": 1, "2026-12-20": 5}}
@@ -128,7 +147,7 @@ def test_week_route_keeps_source_metrics_out_of_event_count(monkeypatch):
         def Table(self, name): return object()
     class Store:
         def get_integration(self, owner_id, source): return {"lastSuccessAt": "2026-12-19T12:00:00Z"} if source == "health_connect" else {}
-        def list_between(self, owner_id, start, end, limit):
+        def list_between(self, owner_id, start, end, limit, visible_sources):
             return [{"source": "manual", "category": "reading", "timestamp": "2026-12-19T12:00:00Z"}]
         def get_leetcode_snapshot(self, owner_id):
             return {"totalSolved": 10, "syncedAt": "2026-12-19T12:00:00Z",
@@ -395,7 +414,7 @@ def test_yesterday_summary_keeps_github_events_separate_from_leetcode_calendar(m
         def Table(self, name): return object()
     class Store:
         def get_integration(self, owner_id, source): return {}
-        def list_between(self, owner_id, start, end):
+        def list_between(self, owner_id, start, end, limit, visible_sources):
             return [{"source": "github", "timestamp": "2026-12-17T12:00:00Z"},
                     {"source": "manual", "timestamp": "2026-12-17T13:00:00Z"}]
         def get_leetcode_snapshot(self, owner_id):
@@ -411,6 +430,34 @@ def test_yesterday_summary_keeps_github_events_separate_from_leetcode_calendar(m
     assert summary["githubPublicEvents"] == 1
     assert summary["leetcode"]["calendarSubmissions"] == 1
     assert summary["leetcode"]["totalSolved"] == 331
+
+
+def test_yesterday_reports_when_visible_event_limit_is_reached(monkeypatch):
+    import importlib
+    import json
+    api = importlib.import_module("lifelog.handler")
+    class Resource:
+        def Table(self, name): return object()
+    class Store:
+        def get_integration(self, owner_id, source): return {}
+        def list_between(self, owner_id, start, end, limit, visible_sources):
+            assert limit == 101
+            assert "github" in visible_sources
+            return [{"source": "github", "category": "development", "timestamp": "2026-12-18T12:00:00Z", "id": str(i)}
+                    for i in range(101)]
+        def get_leetcode_snapshot(self, owner_id): return None
+        def get_health_day(self, owner_id, day): return None
+    monkeypatch.setenv("OWNER_SUB", "owner")
+    monkeypatch.setenv("EVENTS_TABLE", "test-table")
+    monkeypatch.setattr(api.boto3, "resource", lambda service: Resource())
+    monkeypatch.setattr(api, "EventStore", lambda table: Store())
+    monkeypatch.setattr(api, "yesterday_window", lambda now, zone: ("2026-12-18", None, None))
+    request = {"routeKey": "GET /api/v1/feed/yesterday",
+               "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "owner"}}}}}
+    body = json.loads(api.handler(request, None)["body"])
+    assert len(body["events"]) == 100
+    assert body["partial"] is True
+    assert body["summary"]["githubPublicEvents"] == 100
 
 
 @pytest.mark.parametrize("payload", [{}, {"visible": 1}, {"enabled": "false"}, {"other": True}, []])
@@ -432,7 +479,8 @@ def test_source_visibility_preserves_history_and_disabled_sync_is_blocked(monkey
         def update_integration(self, owner_id, source, changes):
             state[source].update(changes)
             return state[source]
-        def list_between(self, owner_id, start, end): return saved
+        def list_between(self, owner_id, start, end, limit, visible_sources):
+            return [item for item in saved if item["source"] in visible_sources][:limit]
         def get_leetcode_snapshot(self, owner_id): return None
         def get_health_day(self, owner_id, day): return None
         def try_start_sync(self, *args): pytest.fail("disabled source must not sync")
@@ -527,7 +575,7 @@ def test_health_visibility_and_delete_are_owner_scoped(monkeypatch):
         def get_health_day(self, owner_id, day):
             return {"date": day, "timezone": "Asia/Kolkata", "steps": 100,
                     "distanceMeters": 50, "activeCaloriesKcal": 10, "syncedAt": "2026-12-18T12:00:00Z"}
-        def list_between(self, owner_id, start, end): return []
+        def list_between(self, owner_id, start, end, limit, visible_sources): return []
         def get_leetcode_snapshot(self, owner_id): return None
         def delete_health_data(self, owner_id): deleted.append(owner_id)
     monkeypatch.setenv("OWNER_SUB", "owner")

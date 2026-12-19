@@ -101,7 +101,8 @@ class EventStore:
             query["ExclusiveStartKey"] = result["LastEvaluatedKey"]
         self.table.delete_item(Key={"PK": f"OWNER#{owner_id}", "SK": "INTEGRATION#health_connect"})
 
-    def list_between(self, owner_id: str, start: datetime, end: datetime, limit: int = 100) -> list[dict]:
+    def list_between(self, owner_id: str, start: datetime, end: datetime, limit: int = 100,
+                     visible_sources: set[str] | None = None) -> list[dict]:
         from boto3.dynamodb.conditions import Key
 
         events = []
@@ -114,7 +115,9 @@ class EventStore:
         while len(events) < limit:
             response = self.table.query(**query)
             for item in response.get("Items", []):
-                if item["timestamp"] < end.isoformat().replace("+00:00", "Z"):
+                if item["timestamp"] < end.isoformat().replace("+00:00", "Z") and (
+                    visible_sources is None or item["source"] in visible_sources
+                ):
                     events.append({key: value for key, value in item.items() if key not in {"PK", "SK"}})
             if not response.get("LastEvaluatedKey"):
                 break

@@ -34,6 +34,7 @@ Updated: 2026-12-19
 - The owner supplied signed-in screenshots showing two real manual reading activities: one on the previous day in Yesterday and both in This week's totals. The week shows four GitHub and two manual events, with the two manual events assigned to their respective local dates. This closes the Phase 2 two-source event gate.
 - The first Phase 3 weekly source update reached `UPDATE_COMPLETE`, and Amplify job 8 succeeded. An internal owner-scoped Lambda read returned the new LeetCode and Health Connect sections alongside individual events; no metric values were printed during the check. Owner screenshots confirm the hosted This week view shows the separate LeetCode calendar and dated Health Connect panels, alongside GitHub and manual event counts.
 - The owner supplied screenshots showing Refresh data updates the view's last-checked time after a successful request, while Yesterday and This week continue to render their source summaries.
+- The owner tested the hosted read-only API explorer. The Yesterday GET returned HTTP 200 with real owner-scoped GitHub and manual events and the separate LeetCode summary. The prior day's Health Connect aggregate was correctly `null` because that day had no phone data.
 
 ## Pending verification
 
@@ -44,12 +45,13 @@ Updated: 2026-12-19
 - Verify Yesterday after a full day with uploaded Health Connect records. The source status and Today panel are confirmed working.
 - Phase 3 first slice is deployed and verified in the signed-in browser: This week includes LeetCode calendar submissions and dated Health Connect aggregates separately from individual event counts. The cross-year LeetCode calendar limitation is explicit. Local gate: 35 backend tests, frontend production build, and SAM build passed.
 - The next Phase 3 slice fixes New Year LeetCode snapshots by fetching the needed current and prior-year calendars, tests local midnight and Monday rollovers, and adds a Refresh data control with last-checked and stale-source labels. Local gate: 39 backend tests, frontend production build, and SAM build passed. The stack update reached `UPDATE_COMPLETE`, Amplify job 9 succeeded, and owner screenshots verify refresh. The New Year path is verified by synthetic boundary tests because the live date has not reached New Year.
-- A small read-only API explorer for the authenticated Yesterday, week, source status, and current-day health GET routes builds locally. It uses the existing session and does not display the access token. Amplify job 10 succeeded, and the hosted bundle contains the explorer. Signed-in interaction remains to be verified by the owner.
+- A small read-only API explorer for the authenticated Yesterday, week, source status, and current-day health GET routes is deployed. It uses the existing session and does not display the access token. Amplify job 10 succeeded, and the owner verified a signed-in Yesterday GET returned HTTP 200.
+- A feed-limit correction now filters hidden sources before counting visible events toward the limit. Yesterday returns `partial` when more than 100 visible events exist, and the UI labels the returned-event count as partial. Local gate: 41 backend tests, frontend production build, and SAM build passed. The stack reached `UPDATE_COMPLETE`, Amplify job 11 succeeded, and the hosted bundle contains the warning. The live account's current feed is below the cap, so the warning case is verified with synthetic tests rather than personal data.
 - The owner-provided browser screenshot shows the corrected LeetCode Yesterday calendar count and lifetime solved total. Source settings also work in the browser.
 
 ## Temporary work order
 
-1. Verify the read-only API explorer in the signed-in browser, then finish Phase 3 data-state and API checks.
+1. Finish Phase 3 data-state and API checks, including the same-day Health Connect rollover into Yesterday after a full day is available.
 2. Manual update/delete and Health Connect repeat/delete verification remain follow-up tasks.
 3. Continue product and submission work in the four-phase plan.
 
