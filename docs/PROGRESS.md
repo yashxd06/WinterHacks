@@ -22,30 +22,31 @@ Updated: 2026-12-19
 - The [Amplify app](https://main.d17pglftx3zvyo.amplifyapp.com/) returned `200` after a successful manual static deployment. API CORS preflight accepted that exact origin.
 - `GET /api/v1/health` returned `200`; unauthenticated Yesterday and week requests returned `401`.
 - An internal Lambda sync fetched and stored one real public GitHub event. After the cooldown, a repeat sync inserted zero duplicates. The event is dated 2026-08-07, so the current Yesterday and week handlers accurately return zero events.
-- The owner reached the signed-in app and reported Yesterday and This week looked fine, but Sync GitHub showed a generic `429`. The deployed backend now returns the remaining cooldown seconds (54 seconds observed on an immediate retry), and the hosted frontend now serves a countdown message. Owner retest of that UI is pending.
+- The owner reached the signed-in app and reported Yesterday and This week looked fine. The GitHub cooldown message was corrected and later verified by the owner.
 - The owner subsequently confirmed GitHub sync works in the hosted app.
 - Phase 2 stack update reached `UPDATE_COMPLETE`. Internal Lambda LeetCode sync returned `200` with `fetched: 0` and no provider errors for `RitvikBinary`; an unauthenticated request to the new API route returned `401`. Amplify job succeeded, and the hosted bundle contains the LeetCode sync control. A zero result describes only the public recent accepted submission window.
 - Follow-up investigation found the recent accepted and recent all-submission lists both empty while the same public profile returned 331 distinct problems solved and one calendar submission on 2026-12-17. The first LeetCode UI therefore understated activity. The adapter now stores a calendar/solved snapshot and the Yesterday API returns the distinct source summaries.
 - The corrected Lambda sync returned `totalSolved: 331` and `yesterdaySubmissions: 1` for `2026-12-17`, and the deployed Yesterday handler read those stored values alongside `githubPublicEvents: 0`. Daily calendar submissions are not daily distinct problems solved. The public recent accepted list remains empty, so no individual LeetCode event is claimed.
 - Source settings stack update reached `UPDATE_COMPLETE`. An internal owner-scoped read returned GitHub, LeetCode, and manual enabled/visible and Health Connect unconnected. Unauthenticated `GET /api/v1/integrations` returned `401`; PATCH CORS preflight from the hosted origin returned `204` with PATCH allowed. Amplify deployment succeeded and the hosted bundle includes source settings and the Health Connect unavailable message.
 - A deployed internal PATCH of manual visibility to its existing `true` value returned `200` with manual still enabled and visible. This verified the write route without changing the owner's current behavior.
+- The owner supplied a signed-in browser screenshot showing four real GitHub public events in Yesterday after sync. This closes the Phase 1 end-to-end gate: real GitHub events reached the deployed frontend through AWS storage and API.
+- The owner confirmed the hosted Today panel displays the Health Connect upload from the Samsung S25.
 
 ## Pending verification
 
 - The owner signed in through the Android companion and uploaded current-day Health Connect totals. The phone reported success, and the hosted Sources panel now shows Health Connect enabled, visible, and last synced. The website's Yesterday section correctly displayed the prior date, which had no Health Connect data. A consistent DynamoDB key-only check confirmed the uploaded day exists without reading its metrics.
-- A same-day Today health endpoint and hosted panel were deployed. The stack reached `UPDATE_COMPLETE`, Amplify job 7 succeeded, the route returned `401` without a token, and the hosted bundle contains the Today panel. Local gate: 33 backend tests, frontend production build, SAM lint/build. Owner browser verification of the displayed current-day totals is pending.
+- A same-day Today health endpoint and hosted panel were deployed. The stack reached `UPDATE_COMPLETE`, Amplify job 7 succeeded, the route returned `401` without a token, and the owner confirmed the hosted panel displays the upload. Local gate: 33 backend tests, frontend production build, SAM lint/build.
 
 - Android version 0.2.0 uses Cognito authorization code with PKCE, manual upload, and in-memory tokens. Its manifest requests the three Health Connect read permissions and internet access. The Android build and phone upload succeeded. Repeat upload and deletion remain to be tested.
-- Verify the hosted Today panel displays the saved current-day totals. Verify Yesterday after a full day with uploaded Health Connect records. The source status is already confirmed connected.
-- Verify the corrected LeetCode counts and manual activity creation in an authenticated browser session. The owner already confirmed source settings work in the browser.
-- No current GitHub event exists for yesterday or this week. Do not fabricate one to satisfy the demo; use a real later event or clearly labeled manual activity to demonstrate the views.
-- Only then close the Phase 1 gate and describe the application as live.
+- Verify Yesterday after a full day with uploaded Health Connect records. The source status and Today panel are confirmed working.
+- Verify manual activity creation through the hosted app with a real entry. LeetCode's calendar summary is visible, but its public recent accepted list remains empty, so it has not supplied an individual event for the Phase 2 unified-event gate.
+- The owner-provided browser screenshot shows the corrected LeetCode Yesterday calendar count and lifetime solved total. Source settings also work in the browser.
 
 ## Temporary work order
 
-1. Finish signed-in verification and record any browser errors.
-2. Close the Phase 1 gate only after authenticated data reaches the hosted frontend.
-3. Continue small source milestones. Manual update/delete and LeetCode remain pending.
+1. Verify one real manual activity through the hosted form and Yesterday or This week.
+2. Close the Phase 2 gate with GitHub and manual events. Keep LeetCode calendar counts separate from individual events.
+3. Start Phase 3 correctness, API documentation, and data-state work. Manual update/delete and Health Connect repeat/delete verification remain follow-up tasks.
 4. Continue product and submission work in the four-phase plan.
 
-The API and frontend are deployed. The full signed-in Phase 1 gate remains open.
+The API and frontend are deployed. The signed-in Phase 1 GitHub gate is verified; Phase 2's second event source remains to be verified.

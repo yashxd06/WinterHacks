@@ -33,14 +33,14 @@ Later possibilities include Codeforces, additional fitness platforms, book/movie
 ## API status
 
 ```http
-GET  /api/v1/feed/yesterday             # deployed; authenticated browser path pending verification
+GET  /api/v1/feed/yesterday             # deployed; real GitHub events shown in signed-in browser
 GET  /api/v1/stats/week                 # deployed; authenticated browser path pending verification
 GET  /api/v1/integrations               # deployed; source status and settings
 POST /api/v1/integrations/github/sync  # deployed; internal Lambda sync verified
 POST /api/v1/integrations/leetcode/sync # deployed; recent public accepted submissions only
 PATCH /api/v1/integrations/{source}     # deployed; enabled/visible for GitHub, LeetCode, manual
 POST /api/v1/events                    # deployed; authenticated browser path pending verification
-PUT  /api/v1/integrations/health-connect/days/{day} # deployed; phone test pending
+PUT  /api/v1/integrations/health-connect/days/{day} # deployed; real phone upload verified
 DELETE /api/v1/integrations/health-connect           # deployed; deletes uploaded daily totals
 GET  /api/v1/integrations/health-connect/today        # deployed; current-day saved totals
 ```
@@ -56,7 +56,7 @@ Source settings separate **enabled** (allows new syncs or manual entries) from *
 3. **Phase 3:** correct yesterday and weekly aggregation, API explorer, edge-case tests.
 4. **Phase 4:** accessible UI polish, restrained GSAP/3D effects, deployment verification, documentation, demo and submission.
 
-The Phase 1 real-GitHub-event frontend gate remains open; currently available GitHub activity is too old for Yesterday or This Week. Source settings are the current Phase 2 milestone.
+The Phase 1 real-GitHub-event frontend gate is verified. Phase 2 is nearly complete: the owner has confirmed LeetCode calendar counts, source settings, and Health Connect's current-day upload, while manual activity creation through the hosted form remains to be verified as a second event source.
 
 ## Architecture (target)
 
