@@ -10,4 +10,4 @@ The project uses Java 17, Gradle 8.11.1, Android Gradle Plugin 8.10.1, Android S
 
 On the Samsung S25, install the debug APK, open LIFELOG Health, grant the three Health Connect permissions, and tap **Read yesterday** or **Read today**. The owner has verified real Today aggregates. Sign in to LIFELOG in the app, then tap the Upload button for the day you choose. The app refuses to upload an entirely empty day. A repeat upload replaces that day's totals. Today's partial values will appear in Yesterday only on the following day. Delete uploaded totals from the LIFELOG web app's Health Connect source settings.
 
-The real phone sign-in and upload test is still pending. See [the integration plan](../docs/HEALTH_CONNECT_PLAN.md).
+The owner verified a real phone sign-in and current-day upload. The hosted site now has a Today summary for immediate feedback; Yesterday shows the prior calendar day. Repeat upload and deletion remain to be verified. See [the integration plan](../docs/HEALTH_CONNECT_PLAN.md).

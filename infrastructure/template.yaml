@@ -181,6 +181,12 @@ Resources:
             ApiId: !Ref Api
             Path: /api/v1/integrations/health-connect/days/{day}
             Method: PUT
+        TodayHealth:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /api/v1/integrations/health-connect/today
+            Method: GET
         DeleteHealthData:
           Type: HttpApi
           Properties:

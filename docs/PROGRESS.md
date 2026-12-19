@@ -32,11 +32,11 @@ Updated: 2026-12-19
 
 ## Pending verification
 
-- The owner confirmed the Android Today diagnostic returns real steps, distance, and active calories. Earlier Health Connect days remain empty because Samsung Health began sharing only afterward. Android version 0.2.0 now builds with Cognito authorization code and PKCE, manual upload of Today or Yesterday, and in-memory tokens. The owner must install and test this APK; no phone upload has been verified yet.
-- The existing stack reached `UPDATE_COMPLETE` after adding the Android callback to the existing public Cognito client and adding owner-scoped health upload/delete routes to the existing API and table. The Amplify manual deployment succeeded. Unauthenticated PUT and DELETE returned `401`; the health route and hosted page returned `200`. No health data was uploaded during deployment checks. The new routes' authenticated device behavior remains unverified.
-- Local gate for this slice: 32 backend tests, frontend production build, Android debug APK build, and SAM lint/build passed. The APK manifest requests the three Health Connect read permissions and internet access.
+- The owner signed in through the Android companion and uploaded current-day Health Connect totals. The phone reported success, and the hosted Sources panel now shows Health Connect enabled, visible, and last synced. The website's Yesterday section correctly displayed the prior date, which had no Health Connect data. A consistent DynamoDB key-only check confirmed the uploaded day exists without reading its metrics.
+- A same-day Today health endpoint and hosted panel were deployed. The stack reached `UPDATE_COMPLETE`, Amplify job 7 succeeded, the route returned `401` without a token, and the hosted bundle contains the Today panel. Local gate: 33 backend tests, frontend production build, SAM lint/build. Owner browser verification of the displayed current-day totals is pending.
 
-- Install version 0.2.0 on the Samsung S25, sign in through Cognito, upload a day with real Health Connect records, repeat the upload, and verify the hosted source status and Yesterday totals on the following day. The device upload and deletion path have not been tested end to end.
+- Android version 0.2.0 uses Cognito authorization code with PKCE, manual upload, and in-memory tokens. Its manifest requests the three Health Connect read permissions and internet access. The Android build and phone upload succeeded. Repeat upload and deletion remain to be tested.
+- Verify the hosted Today panel displays the saved current-day totals. Verify Yesterday after a full day with uploaded Health Connect records. The source status is already confirmed connected.
 - Verify the corrected LeetCode counts and manual activity creation in an authenticated browser session. The owner already confirmed source settings work in the browser.
 - No current GitHub event exists for yesterday or this week. Do not fabricate one to satisfy the demo; use a real later event or clearly labeled manual activity to demonstrate the views.
 - Only then close the Phase 1 gate and describe the application as live.

@@ -444,3 +444,37 @@ def test_health_visibility_and_delete_are_owner_scoped(monkeypatch):
     request["requestContext"]["authorizer"]["jwt"]["claims"]["sub"] = "owner"
     assert api.handler(request, None)["statusCode"] == 200
     assert deleted == ["owner"]
+
+
+def test_today_health_reads_only_owner_day_and_respects_visibility(monkeypatch):
+    import importlib
+    import json
+    from zoneinfo import ZoneInfo
+    api = importlib.import_module("lifelog.handler")
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date().isoformat()
+    state = {"lastSuccessAt": "2026-12-19T12:00:00Z", "visible": True}
+    reads = []
+    class Resource:
+        def Table(self, name): return object()
+    class Store:
+        def get_integration(self, owner_id, source): return state
+        def get_health_day(self, owner_id, day):
+            reads.append((owner_id, day))
+            return {"date": day, "timezone": "Asia/Kolkata", "steps": 100,
+                    "distanceMeters": None, "activeCaloriesKcal": None, "syncedAt": "2026-12-19T12:00:00Z"}
+    monkeypatch.setenv("OWNER_SUB", "owner")
+    monkeypatch.setenv("EVENTS_TABLE", "test-table")
+    monkeypatch.setattr(api.boto3, "resource", lambda service: Resource())
+    monkeypatch.setattr(api, "EventStore", lambda table: Store())
+    request = {"routeKey": "GET /api/v1/integrations/health-connect/today",
+               "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "other"}}}}}
+    assert api.handler(request, None)["statusCode"] == 403
+    assert reads == []
+    request["requestContext"]["authorizer"]["jwt"]["claims"]["sub"] = "owner"
+    body = json.loads(api.handler(request, None)["body"])
+    assert body["date"] == today
+    assert body["aggregate"]["steps"] == 100
+    assert reads == [("owner", today)]
+    state["visible"] = False
+    assert json.loads(api.handler(request, None)["body"])["aggregate"] is None
+    assert len(reads) == 1

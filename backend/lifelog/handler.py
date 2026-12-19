@@ -2,6 +2,7 @@ import json
 import os
 import time
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 import boto3
 
@@ -32,6 +33,12 @@ def handler(event, context):
         integrations = [settings_for(source, store.get_integration(claims["sub"], source)) for source in SOURCES]
         integrations.append(health_settings(store.get_integration(claims["sub"], "health_connect")))
         return reply(200, {"integrations": integrations})
+    if route == "GET /api/v1/integrations/health-connect/today":
+        zone = os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata")
+        day = datetime.now(ZoneInfo(zone)).date().isoformat()
+        visible = health_settings(store.get_integration(claims["sub"], "health_connect"))["visible"]
+        aggregate = public_aggregate(store.get_health_day(claims["sub"], day)) if visible else None
+        return reply(200, {"date": day, "timezone": zone, "aggregate": aggregate})
     if route == "PUT /api/v1/integrations/health-connect/days/{day}":
         health_state = health_settings(store.get_integration(claims["sub"], "health_connect"))
         if health_state["connected"] and not health_state["enabled"]:
