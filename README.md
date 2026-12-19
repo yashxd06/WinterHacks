@@ -61,7 +61,7 @@ The authenticated site also provides a read-only API explorer for its core GET r
 3. **Phase 3:** correct yesterday and weekly aggregation, API explorer, edge-case tests.
 4. **Phase 4:** accessible UI polish, restrained GSAP/3D effects, deployment verification, documentation, demo and submission.
 
-The Phase 1 and Phase 2 gates are verified: real GitHub and manual events appear in the hosted Yesterday and This week views. LeetCode calendar counts and Health Connect uploads also work; they remain separate from individual event counts. Phase 3 is underway.
+The Phase 1, Phase 2, and Phase 3 product/API gates are verified: real GitHub and manual events appear in the hosted Yesterday and This week views, and the owner has checked the authenticated API explorer. LeetCode calendar counts and Health Connect uploads remain separate from individual event counts. An uploaded Health Connect day is covered by a midnight rollover test; its first live appearance in Yesterday awaits the following day.
 
 ## Architecture (target)
 

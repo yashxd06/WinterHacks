@@ -673,9 +673,50 @@ def test_health_day_validation_and_owner_scoped_upsert(monkeypatch):
     assert api.handler(request, None)["statusCode"] == 403
     request["requestContext"]["authorizer"]["jwt"]["claims"]["sub"] = "owner"
     assert api.handler(request, None)["statusCode"] == 200
+    request["body"] = json.dumps(payload | {"steps": 125})
     assert api.handler(request, None)["statusCode"] == 200
     assert len(writes) == 1
-    assert writes[("owner", day)]["steps"] == 100
+    assert writes[("owner", day)]["steps"] == 125
+
+
+def test_uploaded_health_day_rolls_from_today_to_yesterday_at_owner_midnight(monkeypatch):
+    import importlib
+    import json
+    from datetime import timedelta
+    api = importlib.import_module("lifelog.handler")
+    uploaded_day = "2026-12-19"
+    saved = {"date": uploaded_day, "timezone": "Asia/Kolkata", "steps": 125,
+             "distanceMeters": None, "activeCaloriesKcal": None, "syncedAt": "2026-12-19T12:00:00Z"}
+    requested = []
+    class Resource:
+        def Table(self, name): return object()
+    class Store:
+        def get_integration(self, owner_id, source):
+            return {"lastSuccessAt": "2026-12-19T12:00:00Z", "visible": True} if source == "health_connect" else {}
+        def get_health_day(self, owner_id, day):
+            requested.append((owner_id, day))
+            return saved if day == uploaded_day else None
+        def list_between(self, owner_id, start, end, limit, visible_sources): return []
+        def get_leetcode_snapshot(self, owner_id): return None
+    class Clock:
+        instant = datetime(2026, 12, 19, 18, 29, 59, tzinfo=timezone.utc)
+        @classmethod
+        def now(cls, tz): return cls.instant.astimezone(tz)
+    monkeypatch.setenv("OWNER_SUB", "owner")
+    monkeypatch.setenv("EVENTS_TABLE", "test-table")
+    monkeypatch.setattr(api.boto3, "resource", lambda service: Resource())
+    monkeypatch.setattr(api, "EventStore", lambda table: Store())
+    monkeypatch.setattr(api, "datetime", Clock)
+    request = {"routeKey": "GET /api/v1/feed/yesterday",
+               "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "owner"}}}}}
+    before = json.loads(api.handler(request, None)["body"])
+    assert before["date"] == "2026-12-18"
+    assert before["summary"]["healthConnect"] is None
+    Clock.instant += timedelta(seconds=1)
+    after = json.loads(api.handler(request, None)["body"])
+    assert after["date"] == uploaded_day
+    assert after["summary"]["healthConnect"]["steps"] == 125
+    assert requested == [("owner", "2026-12-18"), ("owner", uploaded_day)]
 
 
 def test_health_visibility_and_delete_are_owner_scoped(monkeypatch):
