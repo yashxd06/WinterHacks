@@ -175,6 +175,24 @@ Resources:
             ApiId: !Ref Api
             Path: /api/v1/events
             Method: POST
+        RecentManualEvents:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /api/v1/events/manual/recent
+            Method: GET
+        UpdateManualEvent:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /api/v1/events/manual/{id}
+            Method: PATCH
+        DeleteManualEvent:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /api/v1/events/manual/{id}
+            Method: DELETE
         UploadHealthDay:
           Type: HttpApi
           Properties:

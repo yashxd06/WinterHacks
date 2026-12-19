@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import type { User } from 'oidc-client-ts'
 import { auth } from './auth'
 import ApiExplorer from './ApiExplorer'
+import ManualManager from './ManualManager'
 
 type LifeEvent = { id: string; title: string; timestamp: string; type: string; source: string }
 type Feed = { date: string; timezone: string; events: LifeEvent[]; limit: number; partial: boolean; summary: { githubPublicEvents: number; leetcode: null | { calendarSubmissions: number; totalSolved: number; syncedAt: string }; healthConnect: null | { steps: number | null; distanceMeters: number | null; activeCaloriesKcal: number | null; syncedAt: string } } }
@@ -30,6 +31,7 @@ export default function App() {
   const [manualTitle, setManualTitle] = useState('')
   const [manualCategory, setManualCategory] = useState('reading')
   const [manualTime, setManualTime] = useState('')
+  const [manualRefreshKey, setManualRefreshKey] = useState(0)
 
   async function load(current: User) {
     setBusy(true); setError('')
@@ -183,6 +185,7 @@ export default function App() {
         throw new Error(result.error ?? `Manual entry failed (${response.status})`)
       }
       setManualTitle(''); setManualTime('')
+      setManualRefreshKey(value => value + 1)
       await load(user)
     } catch (reason) { setError(String(reason)); setBusy(false) }
   }
@@ -203,6 +206,7 @@ export default function App() {
         <button disabled={busy} className="button">Add activity</button>
         </fieldset>
       </form>
+      <ManualManager apiBase={apiBase} accessToken={user.access_token} refreshKey={manualRefreshKey} onChanged={() => load(user)} />
       {busy && <p role="status">Loading…</p>}
       {error && <p role="alert" className="mb-6 text-rose-300">{error}</p>}
       {todayHealth?.aggregate && <section className="mb-6 rounded-xl border border-slate-700 p-5"><h2 className="text-lg font-medium">Today so far · {todayHealth.date}</h2><p className="text-sm text-slate-400">Health Connect · {todayHealth.timezone} · last uploaded {new Date(todayHealth.aggregate.syncedAt).toLocaleString()}</p><p className="mt-2">{todayHealth.aggregate.steps ?? 'No data'} steps · {todayHealth.aggregate.distanceMeters ?? 'No data'} m · {todayHealth.aggregate.activeCaloriesKcal ?? 'No data'} active kcal</p></section>}

@@ -8,7 +8,7 @@ Updated: 2026-12-19
 - GitHub public-events adapter fetched one real event from `yashxd06` during local verification. This does not prove yesterday had an event.
 - Canonical event normalization, UTC timestamps, timezone-aware Yesterday and Monday-to-current-time windows, and idempotent write logic are implemented.
 - Yesterday and current-week API routes, SAM template, and basic React views are implemented locally.
-- Manual activity creation is implemented locally in the API and React form. Update and delete are pending.
+- Manual activity creation is implemented in the API and React form. The next milestone adds owner-only edit/delete and a current-week management list.
 - Phase 2 LeetCode adapter, authenticated sync route, and separate frontend control are implemented locally. A real public request confirmed `RitvikBinary` exists and currently returns zero recent accepted submissions without API errors. The adapter does not infer full history or streaks.
 - Phase 1 local verification: 17 backend tests, frontend production build, SAM lint, and SAM build passed on 2026-12-18. Phase 2 verification is recorded below.
 - Phase 2 local verification: 21 backend tests, frontend production build, SAM lint, and SAM build passed on 2026-12-18.
@@ -38,6 +38,8 @@ Updated: 2026-12-19
 
 ## Pending verification
 
+- Manual activity edit/delete and current-week management passed 46 local backend tests, a frontend production build, and SAM lint/build. The existing stack reached `UPDATE_COMPLETE`, Amplify job 12 succeeded, and unauthenticated GET/PATCH/DELETE manual routes each returned `401`. Signed-in browser edit/delete remains for the owner to verify without altering existing entries during deployment.
+
 - The owner signed in through the Android companion and uploaded current-day Health Connect totals. The phone reported success, and the hosted Sources panel now shows Health Connect enabled, visible, and last synced. The website's Yesterday section correctly displayed the prior date, which had no Health Connect data. A consistent DynamoDB key-only check confirmed the uploaded day exists without reading its metrics.
 - A same-day Today health endpoint and hosted panel were deployed. The stack reached `UPDATE_COMPLETE`, Amplify job 7 succeeded, the route returned `401` without a token, and the owner confirmed the hosted panel displays the upload. Local gate: 33 backend tests, frontend production build, SAM lint/build.
 
@@ -52,7 +54,7 @@ Updated: 2026-12-19
 ## Temporary work order
 
 1. Finish Phase 3 data-state and API checks, including the same-day Health Connect rollover into Yesterday after a full day is available.
-2. Manual update/delete and Health Connect repeat/delete verification remain follow-up tasks.
+2. Verify a signed-in manual edit/delete in the hosted app; Health Connect repeat/delete verification remains a follow-up task.
 3. Continue product and submission work in the four-phase plan.
 
 The API and frontend are deployed. Phase 1 and Phase 2 end-to-end gates are verified; Phase 3 is in progress.

@@ -11,7 +11,7 @@ from .github import GitHubError
 from .health_connect import health_settings, public_aggregate, validate_daily_aggregate
 from .integrations import SOURCES, settings_for, validate_patch
 from .leetcode import LeetCodeError
-from .manual import create_manual_event
+from .manual import ManualNotFound, create_manual_event, manual_identity, validate_manual_patch
 from .store import EventStore
 from .sync import sync_github, sync_leetcode
 from .stats import leetcode_week, week_stats
@@ -102,6 +102,34 @@ def handler(event, context):
         return reply(200, {"weekStart": week_start, "timezone": zone, "through": end.isoformat().replace("+00:00", "Z"),
                            **week_stats(events[:1000], zone), "limit": 1000, "partial": len(events) > 1000,
                            "leetcode": leetcode, "healthConnectDays": health_days})
+    if route == "GET /api/v1/events/manual/recent":
+        _, start, end = week_window(datetime.now(timezone.utc), os.environ.get("OWNER_TIMEZONE", "Asia/Kolkata"))
+        matching = store.list_between(claims["sub"], start, end, limit=101, visible_sources={"manual"})
+        return reply(200, {"events": matching[:100], "limit": 100, "partial": len(matching) > 100})
+    if route == "PATCH /api/v1/events/manual/{id}":
+        event_id = (event.get("pathParameters") or {}).get("id", "")
+        try:
+            timestamp, changes = validate_manual_patch(json.loads(event.get("body") or ""))
+            manual_identity(claims["sub"], event_id, timestamp)
+        except (json.JSONDecodeError, ValueError) as exc:
+            return reply(400, {"error": str(exc)})
+        try:
+            updated = store.update_manual_event(claims["sub"], event_id, timestamp, changes)
+        except ManualNotFound:
+            return reply(404, {"error": "manual_event_not_found"})
+        return reply(200, {"event": updated})
+    if route == "DELETE /api/v1/events/manual/{id}":
+        event_id = (event.get("pathParameters") or {}).get("id", "")
+        timestamp = (event.get("queryStringParameters") or {}).get("timestamp", "")
+        try:
+            manual_identity(claims["sub"], event_id, timestamp)
+        except ValueError as exc:
+            return reply(400, {"error": str(exc)})
+        try:
+            store.delete_manual_event(claims["sub"], event_id, timestamp)
+        except ManualNotFound:
+            return reply(404, {"error": "manual_event_not_found"})
+        return reply(200, {"deleted": True})
     if route == "POST /api/v1/integrations/github/sync":
         if not settings_for("github", store.get_integration(claims["sub"], "github"))["enabled"]:
             return reply(409, {"error": "source_disabled"})

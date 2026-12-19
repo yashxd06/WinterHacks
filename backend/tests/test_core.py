@@ -6,7 +6,7 @@ from lifelog.dates import week_window, yesterday_window
 from lifelog.github import GitHubError, fetch_public_events, normalize
 from lifelog.integrations import validate_patch
 from lifelog.leetcode import LeetCodeError, fetch_public_profile, normalize as normalize_leetcode
-from lifelog.manual import create_manual_event
+from lifelog.manual import ManualNotFound, create_manual_event, manual_identity, validate_manual_patch
 from lifelog.stats import leetcode_week, week_stats
 from lifelog.sync import sync_github, sync_leetcode
 
@@ -186,6 +186,122 @@ def test_manual_event_is_utc_and_owner_scoped():
 def test_manual_event_rejects_invalid_input(payload):
     with pytest.raises(ValueError):
         create_manual_event(payload, "owner")
+
+
+def test_manual_edit_validation_keeps_timestamp_and_owner_fixed():
+    event = create_manual_event({"category": "reading", "title": "A book", "timestamp": "2020-01-01T12:00:00Z"}, "owner")
+    assert manual_identity("owner", event.id, event.timestamp) == event.timestamp
+    with pytest.raises(ValueError):
+        manual_identity("other", event.id, event.timestamp)
+    with pytest.raises(ValueError):
+        manual_identity("owner", event.id, "2020-01-01T12:00:00+00:00")
+    timestamp, changes = validate_manual_patch({"timestamp": event.timestamp, "title": "  Corrected  ",
+                                                 "category": "other", "description": None})
+    assert timestamp == event.timestamp
+    assert changes == {"title": "Corrected", "category": "other", "description": None}
+    for invalid in ({"timestamp": event.timestamp}, {"timestamp": event.timestamp, "title": ""},
+                    {"timestamp": event.timestamp, "category": "fitness"},
+                    {"timestamp": event.timestamp, "ownerId": "other"}):
+        with pytest.raises(ValueError):
+            validate_manual_patch(invalid)
+
+
+def test_manual_store_requires_matching_id_and_source():
+    from botocore.exceptions import ClientError
+    from lifelog.store import EventStore
+    calls = []
+    class Table:
+        def update_item(self, **kwargs):
+            calls.append(kwargs)
+            raise ClientError({"Error": {"Code": "ConditionalCheckFailedException", "Message": "missing"}}, "UpdateItem")
+        def delete_item(self, **kwargs):
+            calls.append(kwargs)
+            raise ClientError({"Error": {"Code": "ConditionalCheckFailedException", "Message": "missing"}}, "DeleteItem")
+    store = EventStore(Table())
+    event_id = "manual:owner:00000000-0000-4000-8000-000000000001"
+    with pytest.raises(ManualNotFound):
+        store.update_manual_event("owner", event_id, "2020-01-01T12:00:00Z", {"title": "New"})
+    with pytest.raises(ManualNotFound):
+        store.delete_manual_event("owner", event_id, "2020-01-01T12:00:00Z")
+    for call in calls:
+        assert call["Key"]["PK"] == "OWNER#owner"
+        assert call["Key"]["SK"].endswith(event_id)
+        assert "#id = :id" in call["ConditionExpression"]
+        assert "#source = :manual" in call["ConditionExpression"]
+
+
+def test_manual_store_edit_returns_public_item_and_can_remove_description():
+    from lifelog.store import EventStore
+    class Table:
+        def update_item(self, **kwargs):
+            assert "REMOVE #description" in kwargs["UpdateExpression"]
+            assert "SET #title = :title" in kwargs["UpdateExpression"]
+            return {"Attributes": {"PK": "OWNER#owner", "SK": "EVENT#key", "source": "manual",
+                                   "title": "Updated"}}
+    updated = EventStore(Table()).update_manual_event(
+        "owner", "manual:owner:00000000-0000-4000-8000-000000000001",
+        "2020-01-01T12:00:00Z", {"title": "Updated", "description": None})
+    assert updated == {"source": "manual", "title": "Updated"}
+
+
+def test_manual_edit_delete_routes_are_owner_only(monkeypatch):
+    import importlib
+    import json
+    api = importlib.import_module("lifelog.handler")
+    event_id = "manual:owner:00000000-0000-4000-8000-000000000001"
+    timestamp = "2020-01-01T12:00:00Z"
+    writes = []
+    class Resource:
+        def Table(self, name): return object()
+    class Store:
+        def update_manual_event(self, owner_id, incoming_id, incoming_timestamp, changes):
+            writes.append(("update", owner_id, incoming_id, incoming_timestamp, changes))
+            return {"id": incoming_id, "source": "manual", "timestamp": incoming_timestamp, **changes}
+        def delete_manual_event(self, owner_id, incoming_id, incoming_timestamp):
+            writes.append(("delete", owner_id, incoming_id, incoming_timestamp))
+    monkeypatch.setenv("OWNER_SUB", "owner")
+    monkeypatch.setenv("EVENTS_TABLE", "test-table")
+    monkeypatch.setattr(api.boto3, "resource", lambda service: Resource())
+    monkeypatch.setattr(api, "EventStore", lambda table: Store())
+    request = {"routeKey": "PATCH /api/v1/events/manual/{id}", "pathParameters": {"id": event_id},
+               "body": json.dumps({"timestamp": timestamp, "title": "Corrected"}),
+               "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "other"}}}}}
+    assert api.handler(request, None)["statusCode"] == 403
+    assert writes == []
+    request["requestContext"]["authorizer"]["jwt"]["claims"]["sub"] = "owner"
+    assert api.handler(request, None)["statusCode"] == 200
+    assert writes[0][-1] == {"title": "Corrected"}
+    request["routeKey"] = "DELETE /api/v1/events/manual/{id}"
+    request["queryStringParameters"] = {"timestamp": timestamp}
+    assert api.handler(request, None)["statusCode"] == 200
+    assert writes[1][:2] == ("delete", "owner")
+    request["pathParameters"]["id"] = "github:owner:123"
+    assert api.handler(request, None)["statusCode"] == 400
+
+
+def test_recent_manual_events_are_owner_only_even_when_source_hidden(monkeypatch):
+    import importlib
+    import json
+    api = importlib.import_module("lifelog.handler")
+    reads = []
+    class Resource:
+        def Table(self, name): return object()
+    class Store:
+        def list_between(self, owner_id, start, end, limit, visible_sources):
+            reads.append((owner_id, limit, visible_sources))
+            return [{"id": "manual:owner:one", "source": "manual"}]
+    monkeypatch.setenv("OWNER_SUB", "owner")
+    monkeypatch.setenv("EVENTS_TABLE", "test-table")
+    monkeypatch.setattr(api.boto3, "resource", lambda service: Resource())
+    monkeypatch.setattr(api, "EventStore", lambda table: Store())
+    request = {"routeKey": "GET /api/v1/events/manual/recent",
+               "requestContext": {"authorizer": {"jwt": {"claims": {"sub": "other"}}}}}
+    assert api.handler(request, None)["statusCode"] == 403
+    assert reads == []
+    request["requestContext"]["authorizer"]["jwt"]["claims"]["sub"] = "owner"
+    body = json.loads(api.handler(request, None)["body"])
+    assert body["events"][0]["source"] == "manual"
+    assert reads == [("owner", 101, {"manual"})]
 
 
 def test_manual_api_creates_owner_event(monkeypatch):

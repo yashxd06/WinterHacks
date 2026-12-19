@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from .models import LifeEvent
+from .manual import ManualNotFound
 
 
 class EventStore:
@@ -17,6 +18,52 @@ class EventStore:
         except ClientError as exc:
             if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
                 return False
+            raise
+
+    def update_manual_event(self, owner_id: str, event_id: str, timestamp: str, changes: dict) -> dict:
+        from botocore.exceptions import ClientError
+
+        names = {"#id": "id", "#source": "source"}
+        values = {":id": event_id, ":manual": "manual"}
+        sets, removes = [], []
+        for field, value in changes.items():
+            names[f"#{field}"] = field
+            if value is None:
+                removes.append(f"#{field}")
+            else:
+                values[f":{field}"] = value
+                sets.append(f"#{field} = :{field}")
+        expression = " ".join(part for part in (
+            "SET " + ", ".join(sets) if sets else "",
+            "REMOVE " + ", ".join(removes) if removes else "",
+        ) if part)
+        try:
+            result = self.table.update_item(
+                Key={"PK": f"OWNER#{owner_id}", "SK": f"EVENT#{timestamp}#{event_id}"},
+                UpdateExpression=expression,
+                ConditionExpression="attribute_exists(PK) AND #id = :id AND #source = :manual",
+                ExpressionAttributeNames=names, ExpressionAttributeValues=values,
+                ReturnValues="ALL_NEW",
+            )
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+                raise ManualNotFound from None
+            raise
+        return {key: value for key, value in result["Attributes"].items() if key not in {"PK", "SK"}}
+
+    def delete_manual_event(self, owner_id: str, event_id: str, timestamp: str) -> None:
+        from botocore.exceptions import ClientError
+
+        try:
+            self.table.delete_item(
+                Key={"PK": f"OWNER#{owner_id}", "SK": f"EVENT#{timestamp}#{event_id}"},
+                ConditionExpression="attribute_exists(PK) AND #id = :id AND #source = :manual",
+                ExpressionAttributeNames={"#id": "id", "#source": "source"},
+                ExpressionAttributeValues={":id": event_id, ":manual": "manual"},
+            )
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+                raise ManualNotFound from None
             raise
 
     def try_start_sync(self, owner_id: str, source: str, now_epoch: int, cooldown_seconds: int = 60) -> tuple[bool, int]:
