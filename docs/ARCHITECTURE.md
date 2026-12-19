@@ -1,10 +1,10 @@
-# Phase 1 architecture
+# LIFELOG architecture
 
-GitHub recent public events or owner-created manual activities → Python Lambda routes → DynamoDB → Python Lambda feed and week routes → API Gateway HTTP API → React client.
+GitHub public events, LeetCode public profile data, and owner-created manual activities flow through Python Lambda into DynamoDB. The same Lambda serves Yesterday and This week through API Gateway to the React client on Amplify. A separate Android companion reads permitted Health Connect aggregates on device and manually uploads daily totals through the owner-authenticated API.
 
 The client uses Cognito Hosted UI with authorization code and PKCE. API Gateway validates the JWT. The Lambda also checks the Cognito `sub` against `OWNER_SUB`; only the configured owner can read or sync. The user pool allows administrator-created users only. Personal routes require JWT authentication. Health returns service status only.
 
-The DynamoDB partition is `OWNER#<sub>`. Event sort keys are `EVENT#<UTC timestamp>#<stable event ID>`. Conditional writes prevent the same GitHub event from being stored twice. Timestamps and day windows are UTC internally; the Yesterday window uses the configured user timezone.
+The DynamoDB partition is `OWNER#<sub>`. Event sort keys are `EVENT#<UTC timestamp>#<stable event ID>`. Conditional writes prevent the same GitHub or LeetCode event from being stored twice. Integration status, the LeetCode calendar snapshot, and Health Connect day aggregates have distinct sort-key prefixes. Timestamps and day windows are UTC internally; Yesterday and This week use the configured owner timezone for calendar boundaries.
 
 ## Metric semantics and limits
 
@@ -14,7 +14,7 @@ The DynamoDB partition is `OWNER#<sub>`. Event sort keys are `EVENT#<UTC timesta
 - LeetCode's public profile gives an all-time distinct-problems-solved total and a calendar keyed by LeetCode day with counts of submissions of any outcome. They are stored as an owner-scoped snapshot in the existing DynamoDB table. They are separate metrics and are not fabricated as individual `LifeEvent` records. The recent accepted submission list can be empty even when the calendar has activity.
 - Yesterday shows GitHub public event count from the returned event feed, LeetCode calendar submission count for the matching date, and the LeetCode lifetime solved total. LeetCode's calendar date may not match the configured owner timezone at day boundaries; the UI labels it as a calendar count.
 - Manual creation accepts a short title, UTC timestamp, and `reading`, `entertainment`, or `other` category. The API creates an owner-scoped stable ID. Update and delete are pending.
-- Yesterday's feed and current-week event counts are deployed. The handlers were tested through internal Lambda invocation; authenticated API Gateway calls and the signed-in frontend remain to be verified. Weekly counts are event counts by source/category/day, not commit counts. A response marked `partial` stops after 1,000 events.
+- Yesterday and This week were verified in the signed-in hosted app with real GitHub and manual events. Weekly individual event counts remain separate from LeetCode calendar submissions and Health Connect uploaded day totals. A response marked `partial` stops after 1,000 individual events. Health Connect's current-day upload is shown in Today; it enters Yesterday on the following day.
 
 ## Deployment sequence
 
@@ -33,6 +33,6 @@ The exact resource inventory, parameters, sequence, and cost categories are in [
 
 ## Source settings and Health Connect direction
 
-Each owner has an `INTEGRATION#<source>` item in the existing DynamoDB table. `enabled` blocks new syncs or manual input, while `visible` filters Yesterday and This Week. Hiding data does not delete the event or LeetCode snapshot. Status stores last attempt, last successful sync, and a generic error code. GitHub and LeetCode are configured public profiles; Health Connect is reported as unconnected until a real Android client exists.
+Each owner has an `INTEGRATION#<source>` item in the existing DynamoDB table. `enabled` blocks new syncs or manual input, while `visible` filters Yesterday and This Week. Hiding data does not delete stored records. Status stores last attempt, last successful sync, and a generic error code. GitHub and LeetCode use configured public profiles; Health Connect becomes connected after its first authenticated phone upload.
 
-The owner selected Android Health Connect instead of Strava. [Android's setup guide](https://developer.android.com/health-and-fitness/health-connect/get-started) requires an Android app and user-granted read permissions; a hosted React page cannot read Health Connect directly. A future small companion would aggregate granted steps, distance, and a clearly named calorie measure on device and upload daily totals through the authenticated personal API. No raw location tracks or health records are planned. This companion and its upload route are not implemented yet.
+The owner selected Android Health Connect instead of Strava. [Android's setup guide](https://developer.android.com/health-and-fitness/health-connect/get-started) requires an Android app and user-granted read permissions; a hosted React page cannot read Health Connect directly. The companion aggregates granted steps, distance, and active calories on device and uploads only daily totals when the owner taps Upload. No raw location tracks or health records are stored. The owner verified a real phone upload and hosted Today display. Uploaded health days can be deleted through the API or web source settings.
