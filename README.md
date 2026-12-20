@@ -88,7 +88,6 @@ frontend/         React app
 backend/          Python handlers, adapters, tests
 infrastructure/   Reproducible AWS deployment definitions
 docs/             Architecture, AI usage, screenshots
-AGENT_CONTEXT.md  Full product brief and coding-agent rules
 README.md         Project overview
 .env.example      Placeholder configuration only
 ```
@@ -109,7 +108,7 @@ The final demo should show real connected data in Yesterday, accurate weekly tot
 
 ## AI-assisted development
 
-Coding agents should read **[AGENT_CONTEXT.md](AGENT_CONTEXT.md)** before modifying the project. Record AI tools and their uses in `docs/AI_USAGE.md` during development.
+AI-assisted development is documented in `docs/AI_USAGE.md`.
 
 ## License
 
