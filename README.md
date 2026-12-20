@@ -6,14 +6,14 @@ LIFELOG is a personal-first data API and reflection app built for **AWS Winter H
 
 Instead of passively scrolling through strangers' updates on winter evenings, revisit your own progress. This is the product's motivation, not a claim of clinically proven behavior change.
 
-> **Status:** The API stack and [hosted app](https://main.d17pglftx3zvyo.amplifyapp.com/) are deployed in `ap-southeast-2`. GitHub and LeetCode syncs and source settings are live. The Samsung S25 companion uploaded a real current-day Health Connect aggregate, and the hosted Sources panel shows it connected. A Today panel now provides immediate feedback; Yesterday continues to show the prior calendar day. See [progress](docs/PROGRESS.md).
+> **Status:** The API stack and [hosted app](https://main.d17pglftx3zvyo.amplifyapp.com/) are deployed in `ap-southeast-2`. Today, Yesterday, This week, GitHub and LeetCode syncs, manual activities, source settings, and the authenticated API explorer are implemented. The Android companion has uploaded a real Health Connect daily aggregate. See [progress](docs/PROGRESS.md).
 
-## Planned MVP
+## What the app does
 
-- **Yesterday feed:** chronological activities from enabled sources.
+- **Today and Yesterday feeds:** activity from visible sources, with source-specific summaries.
 - **This week:** source-specific totals and daily activity, with clear metric definitions.
 - **Personal API:** authenticated, versioned endpoints returning normalized events and stats.
-- **Modular integrations:** GitHub, LeetCode, and manual entries for reading, movies, and other activities. Android Health Connect is the planned fitness source; it requires a companion Android app and explicit permissions before it can provide steps, calories, or distance.
+- **Modular integrations:** GitHub, LeetCode, manual entries for reading, movies, and other activities, plus daily Health Connect aggregates uploaded through a permission-based Android companion.
 - **User control:** enable/disable sources and hide/show their activities.
 
 Later possibilities include Codeforces, additional fitness platforms, book/movie services, richer analytics, and multi-user accounts. These are **not** part of the initial build.
@@ -23,7 +23,7 @@ Later possibilities include Codeforces, additional fitness platforms, book/movie
 | Layer | Technology |
 | --- | --- |
 | Frontend | React, Vite, TypeScript, Tailwind CSS |
-| Motion | GSAP; optional Three.js / React Three Fiber |
+| Motion | CSS, Web Animations API, and Three.js |
 | Backend | Python on AWS Lambda |
 | API | Amazon API Gateway |
 | Storage | Amazon DynamoDB |
@@ -35,12 +35,12 @@ Later possibilities include Codeforces, additional fitness platforms, book/movie
 ```http
 GET  /api/v1/feed/yesterday             # deployed; real GitHub events shown in signed-in browser
 GET  /api/v1/feed/today                 # deployed; signed-in Today tab verified
-GET  /api/v1/stats/week                 # deployed; authenticated browser path pending verification
+GET  /api/v1/stats/week                 # deployed; owner verified in hosted app
 GET  /api/v1/integrations               # deployed; source status and settings
 POST /api/v1/integrations/github/sync  # deployed; internal Lambda sync verified
 POST /api/v1/integrations/leetcode/sync # deployed; recent public accepted submissions only
 PATCH /api/v1/integrations/{source}     # deployed; enabled/visible for GitHub, LeetCode, manual
-POST /api/v1/events                    # deployed; authenticated browser path pending verification
+POST /api/v1/events                    # deployed; owner verified manual activity creation
 PUT  /api/v1/integrations/health-connect/days/{day} # deployed; real phone upload verified
 DELETE /api/v1/integrations/health-connect           # deployed; deletes uploaded daily totals
 GET  /api/v1/integrations/health-connect/today        # deployed; current-day saved totals
@@ -60,11 +60,11 @@ The authenticated site also provides a read-only API explorer for its core GET r
 1. **Phase 1:** repo skeleton, event schema, GitHub adapter, AWS Lambda/API Gateway/DynamoDB, basic live feed.
 2. **Phase 2:** LeetCode, manual activities, integration settings, and a conditional Health Connect Android path.
 3. **Phase 3:** correct yesterday and weekly aggregation, API explorer, edge-case tests.
-4. **Phase 4:** accessible UI polish, restrained GSAP/3D effects, deployment verification, documentation, demo and submission.
+4. **Phase 4:** responsive winter UI, reduced-motion support, Three.js illustrations, interactive contours, and deployment checks.
 
 The Phase 1, Phase 2, and Phase 3 product/API gates are verified: real GitHub and manual events appear in the hosted Yesterday and This week views, and the owner has checked the authenticated API explorer. LeetCode calendar counts and Health Connect uploads remain separate from individual event counts. An uploaded Health Connect day is covered by a midnight rollover test; its first live appearance in Yesterday awaits the following day.
 
-## Architecture (target)
+## Architecture
 
 ```text
 GitHub / LeetCode / Manual entries (Health Connect requires Android)
@@ -81,7 +81,7 @@ GitHub / LeetCode / Manual entries (Health Connect requires Android)
         (Amplify Hosting)
 ```
 
-## Repository structure (target)
+## Repository structure
 
 ```text
 frontend/         React app
@@ -105,6 +105,8 @@ Before cloud deployment, configure AWS billing alerts, least-privilege permissio
 ## Demo and submission
 
 The final demo should show real connected data in Yesterday, accurate weekly totals, a working authenticated API call, and the AWS architecture. Any mock data must be labeled. Include known limitations and disclose AI tools used in development.
+
+The [demo edit guide](demo-assets/EDIT_GUIDE.md) links the narration segments to the walkthrough. The [architecture segment](demo-assets/architecture-narrated.mp4) is a narrated visual of the deployed AWS stack.
 
 ## AI-assisted development
 

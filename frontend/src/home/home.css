@@ -1,0 +1,239 @@
+.lake {
+  --root-x: 62%;
+  --tree: min(53vw, 96svh);
+  --floor: 80%;
+  position: relative;
+  isolation: isolate;
+  height: max(100svh, 650px);
+  overflow: clip;
+  background: #091422;
+}
+.lake::before, .lake::after, .winter-scene {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.lake::before {
+  background: url(/valley.webp) right top / 126% 106% no-repeat;
+  filter: saturate(.68);
+}
+.lake::after {
+  z-index: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, #020810a8, #03091172 30%, transparent 63%, #04112544),
+    linear-gradient(180deg, #04112168, #07142218 50%, #03102211 76%, #030711a8);
+}
+.winter-scene { z-index: 1; pointer-events: none }
+.winter-scene::before {
+  content: '';
+  position: absolute;
+  left: var(--root-x);
+  top: var(--floor);
+  translate: -50% -50%;
+  width: calc(var(--tree) * .17);
+  height: 1.4%;
+  background: radial-gradient(ellipse, #071527bc, transparent 70%);
+}
+.frost-tree {
+  position: absolute;
+  width: var(--tree);
+  aspect-ratio: 4/3;
+  left: var(--root-x);
+  top: var(--floor);
+  translate: -50% -98.15%;
+  pointer-events: auto;
+  touch-action: pan-y;
+  cursor: crosshair;
+  border-radius: 45%;
+}
+/* Only the bottom of the trunk reaches the water. Keep its reflection
+   separate from the animated canvas so a brush stroke doesn't repaint it. */
+.frost-tree::after {
+  content: '';
+  position: absolute;
+  top: calc(100% + 6svh);
+  left: 0;
+  width: 100%;
+  height: 29%;
+  transform: scaleY(-1);
+  background: url(/winter-tree.webp) center bottom / 100% auto no-repeat;
+  mask-image: linear-gradient(transparent, #ffffff28);
+  pointer-events: none;
+}
+.frost-tree:is(:disabled,:hover), .specimen:disabled { opacity: 1 }
+.frost-tree:disabled, .specimen:disabled { cursor: default }
+.frost-tree :is(img,canvas) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  pointer-events: none;
+}
+.frost-tree canvas { will-change: transform }
+.frost-tree:has(canvas) img { visibility: hidden }
+.specimens {
+  position: absolute;
+  top: 21%;
+  right: 5.6%;
+  display: grid;
+  gap: clamp(18px, 3svh, 42px);
+}
+.specimen {
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  width: clamp(112px, 9.4vw, 164px);
+  border-radius: clamp(18px, 1.4vw, 26px);
+  border: 1px solid #d1e7ff38;
+  background: linear-gradient(145deg, #020817ad, #0a1d39a6);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 14px 35px #0002;
+  padding: 1.1em .5em;
+  gap: 5px;
+  color: var(--text);
+  font-size: clamp(13px, 1.04vw, 19px);
+  font-weight: 500;
+  transition: border-color .25s;
+}
+.specimen:hover { border-color: #c8ebff85 }
+.specimen:first-child { translate: -36% }
+.specimen canvas { width: 60%; height: auto; aspect-ratio: 1; background: center / contain no-repeat }
+.specimen span:last-child { font-size: .84em; color: #c1dbf4; font-weight: 400 }
+.specimen strong { font-weight: 600; color: var(--text) }
+.lake-copy {
+  position: absolute;
+  left: 5%;
+  top: 48%;
+  translate: 0 -50%;
+  z-index: 2;
+  pointer-events: none;
+}
+.lake h1, .winter-story h2 {
+  font-size: clamp(56px, min(6.85vw, 13.5svh), 152px);
+  color: #fbfdff;
+}
+.lake-copy p {
+  text-wrap: balance;
+  max-width: 20em;
+  width: 28vw;
+  margin-top: clamp(22px, 3.5svh, 44px);
+  color: #d3e1ef;
+  font-size: clamp(16px, 1.23vw, 24px);
+  line-height: 1.6;
+  letter-spacing: -.015em;
+}
+.lake-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: clamp(36px, 7svh, 94px);
+  padding: 4px 25px 4px 4px;
+  background: linear-gradient(115deg, #5386d985, #2c569b80), #09204688;
+  border: 1px solid #b4d6ff47;
+  backdrop-filter: blur(10px);
+  border-radius: 60px;
+  font-size: clamp(14px, 1.1vw, 20px);
+  font-weight: 500;
+  pointer-events: auto;
+}
+.lake-action span {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #658fe8, #2a55b8);
+  border: 1px solid #d7efff40;
+  border-radius: 50%;
+  width: 3.15em;
+  aspect-ratio: 1;
+}
+.lake-action:hover { border-color: #b4d6ff99; background-color: #2b4a78 }
+.lake-action svg { transition: transform .3s var(--ease) }
+.lake-action:hover svg { transform: translateX(3px) }
+.story-jump {
+  position: absolute;
+  bottom: 6%;
+  left: 5%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  z-index: 2;
+  color: #def;
+  font-size: 14px;
+  padding-block: 10px;
+}
+.story-jump:hover { color: white }
+.winter-story {
+  position: relative;
+  display: grid;
+  grid-template-columns: .95fr 1fr;
+  align-items: center;
+  min-height: 100svh;
+  gap: 8vw;
+  padding: 12svh 9%;
+  background: radial-gradient(ellipse at 14% 51%, #102b467a, transparent 65%), var(--night);
+  isolation: isolate;
+}
+.winter-story:focus { outline: none }
+.winter-story .contours {
+  mask-image: linear-gradient(90deg, #000 10%, #0002 56%, #0003);
+}
+.winter-story h2 { font-size: clamp(58px, 7vw, 132px) }
+.story-title p { margin-top: 24px; color: var(--ice) }
+.chapters { max-width: 580px; font-size: clamp(16px, 1.15vw, 20px) }
+.chapters article { margin-bottom: 2em }
+.chapters h3 { font-size: 1.4em; letter-spacing: -.035em; font-weight: 550; margin-bottom: .45em }
+.chapters p { color: #afc3d9; line-height: 1.7 }
+.chapters a { color: var(--ice); display: inline-flex; gap: 8px; align-items: center }
+.chapters a:hover { color: white }
+
+@media (max-width: 1080px) {
+  .specimens { right: 3%; top: 25% }
+  .specimen:first-child { translate: -16% }
+  .specimen { width: 102px }
+}
+@media (max-aspect-ratio: 6/5), (max-width: 800px) {
+  .lake {
+    --floor: 87%;
+    --root-x: 49%;
+    --tree: min(106vw, 59svh);
+    height: max(100svh, 710px);
+  }
+  .lake::before { background-size: auto 115%; background-position: 71% top }
+  .lake::after { background: linear-gradient(#030711a8, #020d1ac4 29%, #03102125 65%, #03071155) }
+  .lake-copy { left: 6%; top: 14%; translate: none }
+  .lake h1 { font-size: clamp(54px, min(11vw, 7svh), 90px) }
+  .lake-copy p { width: 78vw; font-size: clamp(14px, 1.8vw, 19px); margin-top: 15px; line-height: 1.45 }
+  .lake-action { margin-top: 22px; font-size: 13px; gap: 12px; padding-right: 18px }
+  .lake-action span { width: 2.75em }
+  .story-jump { bottom: 2.5%; left: 6% }
+  .specimens { top: 53%; gap: 16px }
+  .specimen { width: 90px; font-size: 12px }
+  .specimen:first-child { translate: none }
+  .winter-story { grid-template-columns: 1fr; padding: 92px 7%; gap: 56px }
+  .winter-story .contours { mask-image: linear-gradient(#000, #0003 40%) }
+}
+@media (max-width: 700px) {
+  .specimens { display: none }
+  .lake-copy { top: 12% }
+  .lake { --tree: min(116vw, 58svh) }
+}
+@media (max-width: 389px) {
+  .lake h1 { font-size: 48px }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lake-snow { position: fixed; inset: 0; z-index: 3; overflow: hidden; pointer-events: none }
+  .lake-snow > div {
+    position: absolute;
+    inset: -640px -32px 0;
+    animation: lake-flurries 22s linear infinite;
+  }
+  .lake-snow > div + div { animation-duration: 34s; animation-delay: -12s; opacity: .8 }
+  @keyframes lake-flurries {
+    from { transform: translate3d(0,0,0) }
+    30% { transform: translate3d(20px,192px,0) }
+    72% { transform: translate3d(-16px,460.8px,0) }
+    to { transform: translate3d(0,640px,0) }
+  }
+}

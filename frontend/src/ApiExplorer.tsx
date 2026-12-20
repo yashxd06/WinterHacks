@@ -48,6 +48,6 @@ export default function ApiExplorer({ apiBase, accessToken }: Props) {
     </div>
     <p className="mt-3 break-all font-mono text-xs text-slate-400">GET {path}</p>
     {status !== null && <p className="mt-3 text-sm" role="status">HTTP {status}</p>}
-    {response !== null && <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-all rounded bg-slate-900 p-3 text-xs text-slate-200" aria-label="API JSON response">{response}</pre>}
+    {response !== null && <pre className="mt-3 whitespace-pre-wrap break-all rounded bg-slate-900 p-3 text-xs text-slate-200" aria-label="API JSON response">{response}</pre>}
   </section>
 }
